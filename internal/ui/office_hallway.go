@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"kitty-agents/internal/hub"
+	"github.com/racconrad/ohagents/internal/hub"
 )
 
 const (

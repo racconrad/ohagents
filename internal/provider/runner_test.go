@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"kitty-agents/internal/config"
+	"github.com/racconrad/ohagents/internal/config"
 )
 
 func executable(t *testing.T, body string) string {

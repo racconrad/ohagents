@@ -1,15 +1,15 @@
 version: 2
 
-project_name: kagents
+project_name: ohagents
 
 before:
   hooks:
     - go mod tidy
 
 builds:
-  - id: kagents
-    main: ./cmd/kagents
-    binary: kagents
+  - id: ohagents
+    main: ./cmd/ohagents
+    binary: ohagents
     env:
       - CGO_ENABLED=0
     goos:

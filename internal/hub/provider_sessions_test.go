@@ -6,7 +6,7 @@ import (
 	"os"
 	"testing"
 
-	"kitty-agents/internal/provider"
+	"github.com/racconrad/ohagents/internal/provider"
 )
 
 type sessionRuns struct {

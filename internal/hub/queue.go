@@ -3,7 +3,7 @@ package hub
 import (
 	"errors"
 	"fmt"
-	"kitty-agents/internal/config"
+	"github.com/racconrad/ohagents/internal/config"
 	"strings"
 	"time"
 )

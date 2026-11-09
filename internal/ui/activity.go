@@ -3,7 +3,7 @@ package ui
 import (
 	"strings"
 
-	"kitty-agents/internal/hub"
+	"github.com/racconrad/ohagents/internal/hub"
 )
 
 // activityLines shows which skills and MCP servers a task called, and whether they were loaded at all.

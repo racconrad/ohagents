@@ -13,7 +13,7 @@ import (
 	"syscall"
 	"time"
 
-	"kitty-agents/internal/config"
+	"github.com/racconrad/ohagents/internal/config"
 )
 
 type Request struct {

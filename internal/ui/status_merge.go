@@ -4,7 +4,7 @@ import (
 	"net/url"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"kitty-agents/internal/hub"
+	"github.com/racconrad/ohagents/internal/hub"
 )
 
 // pollStatus asks the hub only for what changed since the lists the model already holds.

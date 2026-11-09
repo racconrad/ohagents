@@ -1,7 +1,7 @@
 package hub
 
 import (
-	"kitty-agents/internal/config"
+	"github.com/racconrad/ohagents/internal/config"
 	"os"
 	"os/exec"
 	"path/filepath"

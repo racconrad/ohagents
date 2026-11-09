@@ -6,7 +6,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"kitty-agents/internal/provider"
+	"github.com/racconrad/ohagents/internal/provider"
 )
 
 const (

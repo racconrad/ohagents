@@ -7,7 +7,7 @@ import (
 	"os/exec"
 	"strings"
 
-	"kitty-agents/internal/config"
+	"github.com/racconrad/ohagents/internal/config"
 )
 
 // detectCLIs lists default agent entries whose CLI is on PATH, in leader-preference order.

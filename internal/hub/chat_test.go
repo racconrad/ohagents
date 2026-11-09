@@ -2,7 +2,7 @@ package hub
 
 import (
 	"context"
-	"kitty-agents/internal/provider"
+	"github.com/racconrad/ohagents/internal/provider"
 	"os"
 	"path/filepath"
 	"strings"

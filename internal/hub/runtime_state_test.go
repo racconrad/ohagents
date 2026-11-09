@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"kitty-agents/internal/config"
-	"kitty-agents/internal/provider"
+	"github.com/racconrad/ohagents/internal/config"
+	"github.com/racconrad/ohagents/internal/provider"
 )
 
 func restartConfig(t *testing.T) *config.Config {

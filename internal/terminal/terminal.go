@@ -7,7 +7,7 @@ import (
 	"os"
 	"strings"
 
-	"kitty-agents/internal/kitty"
+	"github.com/racconrad/ohagents/internal/kitty"
 )
 
 var ErrUnavailable = errors.New("terminal panes unavailable")

@@ -7,7 +7,7 @@ import (
 	"os"
 	"time"
 
-	"kitty-agents/internal/provider"
+	"github.com/racconrad/ohagents/internal/provider"
 )
 
 // handleAgentAttach opens the agent's interactive CLI through the pane backend.

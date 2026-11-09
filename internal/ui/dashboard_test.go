@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"kitty-agents/internal/hub"
+	"github.com/racconrad/ohagents/internal/hub"
 	"net/http"
 	"strings"
 	"testing"

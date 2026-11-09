@@ -9,7 +9,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"kitty-agents/internal/hub"
+	"github.com/racconrad/ohagents/internal/hub"
 )
 
 func countText(messages []hub.ChatMessage, text string) int {

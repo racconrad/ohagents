@@ -5,7 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
-	"kitty-agents/internal/hub"
+	"github.com/racconrad/ohagents/internal/hub"
 	"net/http"
 	"strings"
 	"testing"

@@ -2,7 +2,7 @@ package hub
 
 import (
 	"fmt"
-	"kitty-agents/internal/router"
+	"github.com/racconrad/ohagents/internal/router"
 	"strings"
 )
 

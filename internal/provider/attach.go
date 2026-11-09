@@ -1,6 +1,6 @@
 package provider
 
-import "kitty-agents/internal/config"
+import "github.com/racconrad/ohagents/internal/config"
 
 func modelFlag(model string) []string {
 	if model == "" || model == "default" {

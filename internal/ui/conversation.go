@@ -7,7 +7,7 @@ import (
 	"regexp"
 	"strings"
 
-	"kitty-agents/internal/hub"
+	"github.com/racconrad/ohagents/internal/hub"
 )
 
 func (m DashboardModel) historyContent() string {

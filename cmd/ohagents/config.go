@@ -4,7 +4,7 @@ import (
 	"bufio"
 	"flag"
 	"fmt"
-	"kitty-agents/internal/config"
+	"github.com/racconrad/ohagents/internal/config"
 	"os"
 	"os/exec"
 	"path/filepath"

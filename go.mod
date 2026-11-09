@@ -1,4 +1,4 @@
-module kitty-agents
+module github.com/racconrad/ohagents
 
 go 1.27.3
 

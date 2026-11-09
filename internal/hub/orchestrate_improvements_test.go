@@ -2,7 +2,7 @@ package hub
 
 import (
 	"context"
-	"kitty-agents/internal/config"
+	"github.com/racconrad/ohagents/internal/config"
 	"net/http"
 	"net/http/httptest"
 	"strings"

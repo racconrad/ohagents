@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"kitty-agents/internal/provider"
+	"github.com/racconrad/ohagents/internal/provider"
 )
 
 func TestPlanStepRoleSelectsSameProviderAgentByKind(t *testing.T) {

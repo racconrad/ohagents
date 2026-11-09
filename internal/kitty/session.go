@@ -3,7 +3,7 @@ package kitty
 import (
 	"bytes"
 	"fmt"
-	"kitty-agents/internal/config"
+	"github.com/racconrad/ohagents/internal/config"
 	"os"
 	"path/filepath"
 	"sort"

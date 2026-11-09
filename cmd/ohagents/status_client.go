@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strings"
 
-	"kitty-agents/internal/hub"
+	"github.com/racconrad/ohagents/internal/hub"
 )
 
 type statusSnapshot struct {

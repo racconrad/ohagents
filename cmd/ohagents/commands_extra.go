@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"kitty-agents/internal/hub"
+	"github.com/racconrad/ohagents/internal/hub"
 )
 
 func hubClient(hubAddr string) (*http.Client, string) {

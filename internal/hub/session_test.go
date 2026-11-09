@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"kitty-agents/internal/provider"
+	"github.com/racconrad/ohagents/internal/provider"
 )
 
 func sessionCall(s *Server, agent, action string) *httptest.ResponseRecorder {

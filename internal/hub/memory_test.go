@@ -6,8 +6,8 @@ import (
 	"sync"
 	"testing"
 
-	"kitty-agents/internal/memory"
-	"kitty-agents/internal/provider"
+	"github.com/racconrad/ohagents/internal/memory"
+	"github.com/racconrad/ohagents/internal/provider"
 )
 
 func TestFinishedTaskIsInjectedIntoTheNextOne(t *testing.T) {

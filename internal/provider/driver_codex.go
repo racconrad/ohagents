@@ -3,7 +3,7 @@ package provider
 import (
 	"errors"
 
-	"kitty-agents/internal/config"
+	"github.com/racconrad/ohagents/internal/config"
 )
 
 type codexDriver struct{}

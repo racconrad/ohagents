@@ -8,8 +8,8 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/x/ansi"
-	"kitty-agents/internal/hub"
-	"kitty-agents/internal/usage"
+	"github.com/racconrad/ohagents/internal/hub"
+	"github.com/racconrad/ohagents/internal/usage"
 )
 
 func indicatorModel() DashboardModel {

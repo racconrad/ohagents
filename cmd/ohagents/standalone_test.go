@@ -12,7 +12,7 @@ import (
 	"testing"
 
 	"gopkg.in/yaml.v3"
-	"kitty-agents/internal/config"
+	"github.com/racconrad/ohagents/internal/config"
 )
 
 func TestStartHubStandaloneDisablesPanes(t *testing.T) {

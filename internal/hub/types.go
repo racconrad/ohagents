@@ -2,12 +2,12 @@ package hub
 
 import (
 	"context"
-	"kitty-agents/internal/config"
-	"kitty-agents/internal/memory"
-	"kitty-agents/internal/provider"
-	"kitty-agents/internal/router"
-	"kitty-agents/internal/terminal"
-	"kitty-agents/internal/usage"
+	"github.com/racconrad/ohagents/internal/config"
+	"github.com/racconrad/ohagents/internal/memory"
+	"github.com/racconrad/ohagents/internal/provider"
+	"github.com/racconrad/ohagents/internal/router"
+	"github.com/racconrad/ohagents/internal/terminal"
+	"github.com/racconrad/ohagents/internal/usage"
 	"net/http"
 	"sync"
 	"time"

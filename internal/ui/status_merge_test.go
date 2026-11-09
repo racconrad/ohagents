@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"kitty-agents/internal/hub"
+	"github.com/racconrad/ohagents/internal/hub"
 )
 
 func msgs(ids ...string) []hub.ChatMessage {

@@ -1,24 +1,24 @@
-# kagents — multi-provider orchestration in Kitty
+# ohagents — multi-provider orchestration framework
 
-Run Claude, Codex and an Antigravity `agy` adapter through a local Go hub. Kitty panes monitor tasks; the hub owns provider processes, results and token accounting.
+Run Claude, Codex, Antigravity (`agy`), OpenCode, and local/remote HTTP/SSE models (Ollama, OpenAI) through a local Go hub with a unified TUI dashboard, live token streaming, office view, fuzzy history search, and cross-provider workflows.
 
 ## Start
 
 ```sh
-go build -o bin/kagents ./cmd/kagents
-bin/kagents init --out agents.yaml
+go build -o bin/ohagents ./cmd/ohagents
+bin/ohagents init --out agents.yaml
 # Review agents.yaml, enable the providers you use, and configure their models.
-bin/kagents doctor --config agents.yaml
-bin/kagents launch --config agents.yaml
+bin/ohagents doctor --config agents.yaml
+bin/ohagents launch --config agents.yaml
 ```
 
-Each provider CLI must already be installed and authenticated independently. `doctor` checks executable/protocol readiness without sending prompts or testing authentication. If building from an exported source tree with incomplete Git metadata, add `-buildvcs=false` to `go build`.
+Each provider CLI must already be installed and authenticated independently (HTTP/SSE models like Ollama or OpenAI can run directly without local CLIs). `doctor` checks executable/protocol readiness without sending prompts or testing authentication. If building from an exported source tree with incomplete Git metadata, add `-buildvcs=false` to `go build`.
 
 `launch` runs the dashboard in the current terminal. Kitty is optional: when its socket is unavailable, chat, delegation, inspection and cancellation continue without panes. To disable pane control explicitly for a newly started hub:
 
 ```sh
-bin/kagents launch --config agents.yaml --standalone
-# Or: bin/kagents --standalone
+bin/ohagents launch --config agents.yaml --standalone
+# Or: bin/ohagents --standalone
 ```
 
 `--standalone` does not reconfigure an already running hub. An empty `kitty.socket` also disables pane control. `/status` reports `terminal_mode` as `kitty` when panes are reachable, otherwise `standalone`; `kitty_connected` remains available for existing clients.
@@ -26,12 +26,12 @@ bin/kagents launch --config agents.yaml --standalone
 To run the hub and dashboard separately:
 
 ```sh
-bin/kagents hub --config agents.yaml --standalone
+bin/ohagents hub --config agents.yaml --standalone
 # In another terminal:
-bin/kagents ui
-bin/kagents delegate --task 'Fix a typo in README'
+bin/ohagents ui
+bin/ohagents delegate --task 'Fix a typo in README'
 # Select an agent explicitly:
-bin/kagents delegate --to codex --task 'Inspect the authentication module'
+bin/ohagents delegate --to codex --task 'Inspect the authentication module'
 ```
 
 ## Configure the principal and workers

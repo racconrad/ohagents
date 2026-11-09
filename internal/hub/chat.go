@@ -2,8 +2,8 @@ package hub
 
 import (
 	"fmt"
-	"kitty-agents/internal/obsidian"
-	"kitty-agents/internal/router"
+	"github.com/racconrad/ohagents/internal/obsidian"
+	"github.com/racconrad/ohagents/internal/router"
 	"regexp"
 	"strings"
 )

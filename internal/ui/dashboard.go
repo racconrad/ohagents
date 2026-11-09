@@ -12,8 +12,8 @@ import (
 	"github.com/charmbracelet/bubbles/viewport"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
-	"kitty-agents/internal/hub"
-	"kitty-agents/internal/usage"
+	"github.com/racconrad/ohagents/internal/hub"
+	"github.com/racconrad/ohagents/internal/usage"
 )
 
 type DashboardModel struct {

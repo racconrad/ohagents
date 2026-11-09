@@ -3,7 +3,7 @@ package main
 import (
 	"flag"
 	"fmt"
-	"kitty-agents/internal/sdd"
+	"github.com/racconrad/ohagents/internal/sdd"
 	"os"
 )
 

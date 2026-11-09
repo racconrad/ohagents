@@ -1,7 +1,7 @@
 package router
 
 import (
-	"kitty-agents/internal/config"
+	"github.com/racconrad/ohagents/internal/config"
 	"strings"
 )
 

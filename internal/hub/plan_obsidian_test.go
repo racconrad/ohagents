@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"kitty-agents/internal/config"
-	"kitty-agents/internal/obsidian"
+	"github.com/racconrad/ohagents/internal/config"
+	"github.com/racconrad/ohagents/internal/obsidian"
 )
 
 func TestPlanObsidianSyncAndWorkerVisibility(t *testing.T) {

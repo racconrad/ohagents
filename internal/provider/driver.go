@@ -6,7 +6,7 @@ import (
 	"regexp"
 	"strings"
 
-	"kitty-agents/internal/config"
+	"github.com/racconrad/ohagents/internal/config"
 )
 
 // Driver handles CLI-specific arguments, restrictions, and result parsing.

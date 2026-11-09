@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"kitty-agents/internal/config"
+	"github.com/racconrad/ohagents/internal/config"
 )
 
 // ModelInfo is a model a provider CLI offers, with the reasoning efforts it accepts.

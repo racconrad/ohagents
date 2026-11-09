@@ -4,7 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"kitty-agents/internal/hub"
+	"github.com/racconrad/ohagents/internal/hub"
 	"os"
 	"os/signal"
 	"time"

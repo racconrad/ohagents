@@ -4,7 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
-	"kitty-agents/internal/provider"
+	"github.com/racconrad/ohagents/internal/provider"
 	"net/http"
 	"net/http/httptest"
 	"strings"

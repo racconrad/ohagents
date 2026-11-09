@@ -3,7 +3,7 @@ package hub
 import (
 	"context"
 	"fmt"
-	"kitty-agents/internal/provider"
+	"github.com/racconrad/ohagents/internal/provider"
 	"net/http"
 	"regexp"
 	"time"

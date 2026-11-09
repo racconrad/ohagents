@@ -6,7 +6,7 @@ import (
 	"io"
 	"strings"
 
-	"kitty-agents/internal/hub"
+	"github.com/racconrad/ohagents/internal/hub"
 )
 
 const watchTailLimit = 8 << 10

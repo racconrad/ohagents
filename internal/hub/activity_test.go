@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"kitty-agents/internal/provider"
+	"github.com/racconrad/ohagents/internal/provider"
 )
 
 func action(kind, label string) provider.Progress {

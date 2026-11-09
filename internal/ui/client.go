@@ -11,8 +11,8 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"kitty-agents/internal/hub"
-	"kitty-agents/internal/obsidian"
+	"github.com/racconrad/ohagents/internal/hub"
+	"github.com/racconrad/ohagents/internal/obsidian"
 )
 
 const maxResponseBytes = 32 << 20

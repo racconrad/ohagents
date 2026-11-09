@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"kitty-agents/internal/config"
+	"github.com/racconrad/ohagents/internal/config"
 )
 
 func TestAgyFailuresRetainDiagnostics(t *testing.T) {

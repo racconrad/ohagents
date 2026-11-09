@@ -4,7 +4,7 @@ import (
 	"errors"
 	"strings"
 
-	"kitty-agents/internal/config"
+	"github.com/racconrad/ohagents/internal/config"
 )
 
 type customDriver struct{}

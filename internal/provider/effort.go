@@ -1,6 +1,6 @@
 package provider
 
-import "kitty-agents/internal/config"
+import "github.com/racconrad/ohagents/internal/config"
 
 // effortArgs returns the CLI flags for the reasoning effort configured on the chosen model.
 // Claude takes --effort, Codex a config override, and agy none.

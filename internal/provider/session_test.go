@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"kitty-agents/internal/config"
+	"github.com/racconrad/ohagents/internal/config"
 )
 
 // The fixtures are trimmed output captured from claude 2.1.321, codex-cli 0.166.0 and agy 1.5.3.

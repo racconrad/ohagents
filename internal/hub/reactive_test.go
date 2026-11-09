@@ -6,8 +6,8 @@ import (
 	"sync"
 	"testing"
 
-	"kitty-agents/internal/config"
-	"kitty-agents/internal/provider"
+	"github.com/racconrad/ohagents/internal/config"
+	"github.com/racconrad/ohagents/internal/provider"
 )
 
 func TestReactiveWorkerCompletionAudit(t *testing.T) {

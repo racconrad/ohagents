@@ -9,9 +9,9 @@ import (
 	"os"
 	"time"
 
-	"kitty-agents/internal/config"
-	"kitty-agents/internal/hub"
-	"kitty-agents/internal/ui"
+	"github.com/racconrad/ohagents/internal/config"
+	"github.com/racconrad/ohagents/internal/hub"
+	"github.com/racconrad/ohagents/internal/ui"
 )
 
 func cmdLaunch(args []string) {

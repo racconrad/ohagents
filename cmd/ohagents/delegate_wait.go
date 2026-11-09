@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"kitty-agents/internal/hub"
+	"github.com/racconrad/ohagents/internal/hub"
 	"net/http"
 	"net/url"
 	"strings"

@@ -6,7 +6,7 @@ import (
 	"sort"
 	"strings"
 
-	"kitty-agents/internal/config"
+	"github.com/racconrad/ohagents/internal/config"
 )
 
 var mentionPattern = regexp.MustCompile(`(?:^|\s)@([a-zA-Z0-9_-]+)\b`)

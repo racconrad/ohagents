@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"kitty-agents/internal/config"
+	"github.com/racconrad/ohagents/internal/config"
 )
 
 func TestGenerateSession(t *testing.T) {

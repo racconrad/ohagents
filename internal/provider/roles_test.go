@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"kitty-agents/internal/config"
+	"github.com/racconrad/ohagents/internal/config"
 )
 
 func TestProfileAndInstructionsMapToEachCLI(t *testing.T) {

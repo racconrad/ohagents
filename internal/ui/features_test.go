@@ -10,9 +10,9 @@ import (
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/x/ansi"
 	"github.com/muesli/termenv"
-	"kitty-agents/internal/config"
-	"kitty-agents/internal/hub"
-	"kitty-agents/internal/obsidian"
+	"github.com/racconrad/ohagents/internal/config"
+	"github.com/racconrad/ohagents/internal/hub"
+	"github.com/racconrad/ohagents/internal/obsidian"
 )
 
 func press(m DashboardModel, msg tea.KeyMsg) (DashboardModel, tea.Cmd) {

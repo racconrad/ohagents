@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"kitty-agents/internal/hub"
-	"kitty-agents/internal/usage"
+	"github.com/racconrad/ohagents/internal/hub"
+	"github.com/racconrad/ohagents/internal/usage"
 )
 
 func TestUsageViewListsAgentsByNameBelowProviderLimits(t *testing.T) {

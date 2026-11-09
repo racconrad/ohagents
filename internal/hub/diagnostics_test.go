@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"kitty-agents/internal/provider"
+	"github.com/racconrad/ohagents/internal/provider"
 )
 
 func TestTaskRetainsProviderStreams(t *testing.T) {

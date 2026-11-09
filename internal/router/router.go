@@ -3,7 +3,7 @@ package router
 import (
 	"strings"
 
-	"kitty-agents/internal/config"
+	"github.com/racconrad/ohagents/internal/config"
 )
 
 type Complexity string

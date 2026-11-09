@@ -1,6 +1,7 @@
 # Binaries
 /bin/
 /kagents
+/ohagents
 *.exe
 *.dll
 *.so

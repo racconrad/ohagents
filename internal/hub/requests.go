@@ -3,7 +3,7 @@ package hub
 import (
 	"errors"
 	"fmt"
-	"kitty-agents/internal/router"
+	"github.com/racconrad/ohagents/internal/router"
 )
 
 // isWorkerRequest is a worker asking the orchestrator for help or a change (kagents delegate --to leader).

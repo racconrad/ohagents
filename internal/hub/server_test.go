@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"kitty-agents/internal/config"
+	"github.com/racconrad/ohagents/internal/config"
 )
 
 func TestHubEndpoints(t *testing.T) {

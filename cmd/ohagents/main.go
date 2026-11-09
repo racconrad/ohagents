@@ -59,7 +59,7 @@ func main() {
 	case "leader":
 		cmdLeader(os.Args[2:])
 	case "version", "--version", "-v":
-		fmt.Printf("kagents version %s\n", version)
+		fmt.Printf("ohagents version %s\n", version)
 	default:
 		fmt.Fprintf(os.Stderr, "Unknown command: %s\n\n", subcommand)
 		printUsage()
@@ -68,11 +68,11 @@ func main() {
 }
 
 func printUsage() {
-	fmt.Println(`kagents — Multi-Agent Orchestrator
+	fmt.Println(`ohagents — Multi-Agent Orchestrator
 
 Usage:
-  kagents [flags]              Start background hub and open unified TUI dashboard
-  kagents <command> [flags]
+  ohagents [flags]              Start background hub and open unified TUI dashboard
+  ohagents <command> [flags]
 
 Primary Commands:
   launch      Start background hub and open TUI dashboard (--standalone supported)
@@ -89,7 +89,7 @@ Primary Commands:
   sdd         Generate a formal SDD (Spec-Driven Development) template
   panic       Trigger panic stop to halt all tasks and clear queue
   clear       Reset conversation context and session history
-  init        Generate an agents.yaml configuration (--global for ~/.config/kagents/)
+  init        Generate an agents.yaml configuration (--global for ~/.config/ohagents/)
   hub         Run the background IPC / HTTP delegation hub standalone
   version     Display version`)
 }

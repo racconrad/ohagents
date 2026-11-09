@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"kitty-agents/internal/hub"
+	"github.com/racconrad/ohagents/internal/hub"
 )
 
 func (m DashboardModel) agentDetails() string {

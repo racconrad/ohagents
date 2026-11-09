@@ -3,7 +3,7 @@ set -euo pipefail
 
 # Default installation directory
 INSTALL_DIR="${BIN_DIR:-$HOME/.local/bin}"
-CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/kagents"
+CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/ohagents"
 CONFIG_FILE="${CONFIG_DIR}/agents.yaml"
 
 # Colors and Nerd Font glyphs
@@ -13,33 +13,35 @@ YELLOW='\033[0;33m'
 RED='\033[0;31m'
 NC='\033[0m' # No Color
 
-echo -e "${CYAN}󰄛 Installing kagents...${NC}"
+echo -e "${CYAN}󰄛 Installing ohagents...${NC}"
 
 # 1. Verify Go toolchain
 if ! command -v go >/dev/null 2>&1; then
-    echo -e "${RED}󰅚 Error: Go toolchain not found. Please install Go 1.22+ to build kagents.${NC}" >&2
+    echo -e "${RED}󰅚 Error: Go toolchain not found. Please install Go 1.22+ to build ohagents.${NC}" >&2
     exit 1
 fi
 
 GO_VERSION=$(go version | awk '{print $3}')
 echo -e "${GREEN}󰄬 Detected Go:${NC} ${GO_VERSION}"
 
-# 2. Build kagents binary
+# 2. Build ohagents binary
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 mkdir -p "${INSTALL_DIR}"
 
-TARGET_BIN="${INSTALL_DIR}/kagents"
-echo -e "${CYAN}󰈸 Compiling kagents binary...${NC}"
-# Build to a temp file and rename, so a running kagents keeps its old inode instead of failing.
-TMP_BIN="$(mktemp "${INSTALL_DIR}/.kagents.XXXXXX")"
+TARGET_BIN="${INSTALL_DIR}/ohagents"
+echo -e "${CYAN}󰈸 Compiling ohagents binary...${NC}"
+# Build to a temp file and rename, so a running ohagents keeps its old inode instead of failing.
+TMP_BIN="$(mktemp "${INSTALL_DIR}/.ohagents.XXXXXX")"
 trap 'rm -f "${TMP_BIN}"' EXIT
 (
     cd "${SCRIPT_DIR}"
-    go build -buildvcs=false -o "${TMP_BIN}" ./cmd/kagents
+    go build -buildvcs=false -o "${TMP_BIN}" ./cmd/ohagents
 )
 chmod +x "${TMP_BIN}"
 mv -f "${TMP_BIN}" "${TARGET_BIN}"
+ln -sf "${TARGET_BIN}" "${INSTALL_DIR}/kagents"
 echo -e "${GREEN}󰄬 Installed binary:${NC} ${TARGET_BIN} ($("${TARGET_BIN}" version))"
+echo -e "${GREEN}󰄬 Symlink created:${NC} ${INSTALL_DIR}/kagents -> ${TARGET_BIN}"
 
 # The hub runs inside the TUI process, so an open kagents keeps serving the old build.
 if pgrep -x kagents >/dev/null 2>&1; then

@@ -3,8 +3,8 @@ package hub
 import (
 	"context"
 	"fmt"
-	"kitty-agents/internal/config"
-	"kitty-agents/internal/router"
+	"github.com/racconrad/ohagents/internal/config"
+	"github.com/racconrad/ohagents/internal/router"
 	"strings"
 	"time"
 )
