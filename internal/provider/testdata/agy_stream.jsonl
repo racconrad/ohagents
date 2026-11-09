@@ -1,0 +1,4 @@
+{"event":"init","conversation_id":"cf3ec0ad-c546-4ac7-98a3-9d07541f6095","init":{"cwd":"/work","tools":[],"permission_mode":"always-proceed"}}
+{"event":"step_update","step_update":{"conversation_id":"cf3ec0ad-c546-4ac7-98a3-9d07541f6095","step_index":1,"state":"ACTIVE","step_type":"agent_response","text_delta":"ok"}}
+{"event":"step_update","step_update":{"conversation_id":"cf3ec0ad-c546-4ac7-98a3-9d07541f6095","step_index":1,"state":"DONE","step_type":"agent_response","text_delta":"\n","duration_seconds":3.287390481,"usage":{"input_tokens":13215,"output_tokens":109,"thinking_tokens":108,"cache_read_tokens":0,"total_tokens":13324}}}
+{"event":"result","result":{"conversation_id":"cf3ec0ad-c546-4ac7-98a3-9d07541f6095","status":"SUCCESS","response":"ok\n","duration_seconds":3.348018853,"num_turns":1,"usage":{"input_tokens":13215,"output_tokens":109,"thinking_tokens":108,"cache_read_tokens":0,"total_tokens":13324}}}

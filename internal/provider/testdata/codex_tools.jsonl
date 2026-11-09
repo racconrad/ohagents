@@ -1,0 +1,8 @@
+{"type": "thread.started", "thread_id": "01a1c276-8405-7281-b8c1-a4bd55c4bfa3"}
+{"type": "turn.started"}
+{"type": "item.started", "item": {"id": "item_0", "type": "mcp_tool_call", "server": "engram", "tool": "mem_current_project", "status": "in_progress"}}
+{"type": "item.completed", "item": {"id": "item_0", "type": "mcp_tool_call", "server": "engram", "tool": "mem_current_project", "status": "completed"}}
+{"type": "item.started", "item": {"id": "item_1", "type": "command_execution", "command": "/usr/bin/zsh -lc 'cat a.txt && ls -la .'", "aggregated_output": "(trimmed)", "exit_code": null, "status": "in_progress"}}
+{"type": "item.completed", "item": {"id": "item_1", "type": "command_execution", "command": "/usr/bin/zsh -lc 'cat a.txt && ls -la .'", "aggregated_output": "(trimmed)", "exit_code": 0, "status": "completed"}}
+{"type": "item.completed", "item": {"id": "item_2", "type": "agent_message", "text": "a.txt contains `a`; `ls -la .` lists `.agents`, `.aws`, `.codex`, `.git`, `a.txt`, and `b.go`."}}
+{"type": "turn.completed", "usage": {"input_tokens": 83366, "cached_input_tokens": 56064, "cache_write_input_tokens": 0, "output_tokens": 228, "reasoning_output_tokens": 0}}

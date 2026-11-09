@@ -1,0 +1,9 @@
+{"type": "system", "subtype": "init", "skills": [], "mcp_servers": []}
+{"type": "assistant", "message": {"content": [{"type": "thinking", "thinking": "", "signature": "sig"}]}}
+{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "toolu_015vzsTkJZxp6xe3uBwXuWn7", "name": "Read", "input": {"file_path": "/work/a.txt"}, "caller": {"type": "direct"}}]}}
+{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_015vzsTkJZxp6xe3uBwXuWn7", "content": "(trimmed)"}]}}
+{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "toolu_01WkZgpknL9LzRJxBkK1fjHJ", "name": "Bash", "input": {"command": "ls -la .", "description": "List files in current directory"}, "caller": {"type": "direct"}}]}}
+{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "toolu_01WkZgpknL9LzRJxBkK1fjHJ", "content": "(trimmed)"}]}}
+{"type": "assistant", "message": {"content": [{"type": "thinking", "thinking": "", "signature": "sig"}]}}
+{"type": "assistant", "message": {"content": [{"type": "text", "text": "`a.txt` contains the single line \"a\". `ls -la .` lists `a.txt` and `b.go`, both regular files (`.rw-------`, owner randly)."}]}}
+{"type": "result", "subtype": "success", "result": "`a.txt` contains the single line \"a\". `ls -la .` lists `a.txt` and `b.go`, both regular files (`.rw-------`, owner randly).", "usage": {"input_tokens": 4, "output_tokens": 406}}

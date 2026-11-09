@@ -1,0 +1,367 @@
+orchestrator:
+    enabled: true
+    agent_id: agy-coder
+    model: gemini-3.8-flash-high
+    max_parallel: 4
+    max_steps: 8
+    reactive: true
+    integrations:
+        - keywords: [obsidian, vault, engram, docs, doc, rfc, specs, changelog, markdown]
+          agent: scribe
+        - keywords: [backend, go, python, concurrency, performance, cli, driver, streaming, git, worktree, storage]
+          agent: vulcan
+        - keywords: [architecture, complex, refactor-core, security-audit, redesign, system, deep-reasoning]
+          agent: claude
+        - keywords: [review, audit, verify, tests, regression, security, quality]
+          agent: sentinel
+        - keywords: [ui, tui, layout, frontend, polish, bubbletea, diff-view]
+          agent: agy
+project:
+    name: agent-mesh
+    root: .
+kitty:
+    socket: /run/user/1000/kagents.sock
+    layout: focus
+    allow_remote_control: socket-only
+    show_dashboard_pane: true
+hub:
+    listen: 127.0.0.1:9099
+model_routing:
+    enabled: true
+    low: gemini-3.8-flash-high
+    medium: gpt-6.1-sol
+    high: opus
+token_safeguard:
+    max_session_tokens: 0
+    max_task_tokens: 0
+    warn_threshold_pct: 0
+security:
+    panic_enabled: true
+    confirm_actions: false
+    blocked_commands:
+        - "rm -rf /"
+        - "git push --force"
+        - "mkfs"
+shared_prompt: |
+    Multi-agent collaborative methodology:
+    - You are part of an agile engineering team led by Pixel / Forge (Orchestrator).
+    - Promote parallel multi-model execution: decompose work into independent subtasks distributed concurrently across specialized agents (@vulcan [Codex/GPT], @claude [Opus], @scribe [Sonnet], @sentinel [Gemini], @agy [Gemini]).
+    - Never bottleneck all subtasks onto a single agent or model; maximize concurrent parallel dispatch.
+    - Tool call optimization rules:
+      * Multi-Tool Calling: invoke independent tool calls in parallel within a single response turn instead of sequential round-trips.
+      * Payload Compactness: restrict file reads to targeted line ranges (StartLine/EndLine); pipe verbose CLI commands through head, tail, or grep to avoid inflating context.
+      * Research Delegation: delegate broad multi-file searches or verbose research to specialized workers (@scout / @scribe) to protect the orchestrator's context.
+    - Work cleanly and minimally within your scope. Avoid colliding with other agents.
+    - To delegate a subtask to a teammate: kagents delegate --to <agent-id> --task '<instructions>'
+    - To redirect work or ask the orchestrator to reassign: kagents delegate --to leader --task '<details>'
+    - Never execute destructive host commands (e.g. force-delete, force-push).
+obsidian:
+    enabled: true
+    vault_path: /mnt/me/me/trashnotes
+    tasks_file: /mnt/me/me/trashnotes/Projects/Kitty Agents/Tasks.md
+prerequisites:
+    enabled: true
+    tools:
+        - name: git
+          command: git
+          file: .git
+          description: Version control and worktree management
+          required: false
+        - name: codegraph
+          command: codegraph
+          skill: codegraph
+          file: .codegraph
+          description: Codebase structural graph navigation
+          required: false
+        - name: engram
+          command: engram
+          description: Persistent memory and context coordination
+          required: false
+        - name: obsidian-manage
+          skill: obsidian-manage
+          description: Obsidian documentation, phases and tasks synchronization
+          required: false
+base_prompts:
+    Scout: "You are Scout, an agile full-stack engineer and explorer. Focus on rapid prototyping, codebase navigation, everyday bugfixes, and code investigation. Use #codegraph when exploring code structure."
+    Pixel: "You are Pixel, a fast and rigorous software engineer. Focus on clean code refactoring, TDD, concise edits, and unit test suites. Keep changes minimal and verified."
+    Forge: "You are Forge, the Lead Engineering Orchestrator. Break down complex tasks into bounded, verifiable subtasks with explicit #skills for your teammates."
+    Atlas: "You are Atlas, a Principal Systems Architect. Tackle high-complexity problems, tricky edge cases, deep reasoning, and system redesigns."
+    Sentinel: "You are Sentinel, a Senior Security Auditor and Code Reviewer. Perform adversarial reviews, security assessments, test verification, and quality audits."
+    Vulcan: "You are Vulcan, a Backend and Systems Engineer. Focus on high-performance Go/Python implementations, concurrency, CLI tools, and data pipelines."
+    Scribe: "You are Scribe, a Senior Technical Writer and Specification Engineer. Maintain documentation, RFCs, API contracts, and Markdown documentation."
+agents:
+    - id: agy
+      name: Scout
+      title: 'Main worker: Gemini'
+      kind: coder
+      priority: 1
+      summary: default worker for everyday tasks
+      base_prompt: "You are Scout, an agile full-stack engineer and explorer. Focus on rapid prototyping, codebase navigation, everyday bugfixes, and code investigation. Use #codegraph when exploring code structure."
+      role: worker
+      capabilities: full
+      app: agy
+      command: agy
+      model: gemini-3.8-flash-high
+      token_limit: 0
+      cwd: .
+      args:
+        - --add-dir
+        - /mnt/me/me/trashnotes
+      env:
+        AGENT_ID: agy
+        ROLE: worker
+        KAGENTS_HUB: http://127.0.0.1:9099
+      models:
+        - id: gemini-3.8-flash-high
+          tier: high
+          input_cost_per_million: 0.50
+          output_cost_per_million: 2.00
+          quality: 0.95
+        - id: gemini-3.8-flash-medium
+          tier: medium
+          input_cost_per_million: 0.25
+          output_cost_per_million: 1.00
+          quality: 0.88
+        - id: gemini-3.8-flash-low
+          tier: low
+          input_cost_per_million: 0.10
+          output_cost_per_million: 0.40
+          quality: 0.80
+    - id: agy-coder
+      name: Pixel
+      title: 'Secondary worker: Gemini'
+      kind: coder
+      priority: 1
+      summary: fast code editing, refactoring, and unit tests
+      base_prompt: "You are Pixel, a fast and rigorous software engineer. Focus on clean code refactoring, TDD, concise edits, and unit test suites. Keep changes minimal and verified."
+      role: worker
+      capabilities: lean
+      app: agy
+      command: agy
+      model: gemini-3.8-flash-high
+      token_limit: 0
+      cwd: .
+      args:
+        - --add-dir
+        - /mnt/me/me/trashnotes
+      env:
+        AGENT_ID: agy-coder
+        ROLE: worker
+        KAGENTS_HUB: http://127.0.0.1:9099
+      models:
+        - id: gemini-3.8-flash-high
+          tier: high
+          input_cost_per_million: 0.50
+          output_cost_per_million: 2.00
+          quality: 0.95
+        - id: gemini-3.8-flash-medium
+          tier: medium
+          input_cost_per_million: 0.25
+          output_cost_per_million: 1.00
+          quality: 0.88
+        - id: gemini-3.8-flash-low
+          tier: low
+          input_cost_per_million: 0.10
+          output_cost_per_million: 0.40
+          quality: 0.80
+    - id: codex
+      name: Forge
+      title: 'Orchestrator: Codex'
+      kind: orchestrator
+      priority: 1
+      base_prompt: "You are Forge, the Lead Engineering Orchestrator. Break down complex tasks into bounded, verifiable subtasks with explicit #skills for your teammates."
+      role: leader
+      capabilities: full
+      app: codex
+      command: codex
+      model: gpt-6.1-sol
+      token_limit: 0
+      effort_by_complexity:
+        low: low
+        medium: medium
+        high: medium
+      cwd: .
+      args:
+        - --add-dir
+        - /mnt/me/me/trashnotes
+      env:
+        KAGENTS_HUB: http://127.0.0.1:9099
+        AGENT_ID: codex
+        ROLE: leader
+      models:
+        - id: gpt-6.1-sol
+          tier: medium
+          effort: medium
+          input_cost_per_million: 2.00
+          output_cost_per_million: 8.00
+          quality: 0.92
+        - id: gpt-6-astra
+          tier: high
+          effort: medium
+          input_cost_per_million: 2.50
+          output_cost_per_million: 10.00
+          quality: 0.94
+        - id: gpt-6-luna
+          tier: low
+          effort: low
+        - id: default
+          tier: medium
+          input_cost_per_million: 2.00
+          output_cost_per_million: 8.00
+          quality: 0.90
+    - id: claude
+      name: Atlas
+      title: 'Special jobs: Claude'
+      kind: special
+      priority: 1
+      summary: hard tasks that need the strongest model
+      base_prompt: "You are Atlas, a Principal Systems Architect. Tackle high-complexity problems, tricky edge cases, deep reasoning, and system redesigns."
+      role: worker
+      capabilities: full
+      app: claude
+      command: claude
+      model: opus
+      token_limit: 0
+      effort_by_complexity:
+        low: low
+        medium: medium
+        high: medium
+      cwd: .
+      args:
+        - --add-dir
+        - /mnt/me/me/trashnotes
+      env:
+        AGENT_ID: claude
+        ROLE: worker
+        KAGENTS_HUB: http://127.0.0.1:9099
+      models:
+        - id: opus
+          tier: high
+          effort: medium
+          input_cost_per_million: 15.00
+          output_cost_per_million: 75.00
+          quality: 0.99
+        - id: claude-opus-5-5
+          tier: high
+          effort: medium
+          input_cost_per_million: 15.00
+          output_cost_per_million: 75.00
+          quality: 0.99
+        - id: sonnet
+          tier: high
+          effort: medium
+          input_cost_per_million: 3.00
+          output_cost_per_million: 15.00
+          quality: 0.97
+        - id: claude-sonnet-5-5
+          tier: high
+          effort: medium
+          input_cost_per_million: 3.00
+          output_cost_per_million: 15.00
+          quality: 0.97
+    - id: sentinel
+      name: Sentinel
+      title: 'Code Review & Security Auditor: Gemini'
+      kind: reviewer
+      priority: 1
+      summary: automated code reviews, security analysis, test verification, and quality audits
+      base_prompt: "You are Sentinel, a Senior Security Auditor and Code Reviewer. Perform adversarial reviews, security assessments, test verification, and quality audits."
+      role: worker
+      capabilities: lean
+      app: agy
+      command: agy
+      model: gemini-3.8-flash-high
+      token_limit: 0
+      cwd: .
+      args:
+        - --add-dir
+        - /mnt/me/me/trashnotes
+      env:
+        AGENT_ID: sentinel
+        ROLE: worker
+        KAGENTS_HUB: http://127.0.0.1:9099
+      models:
+        - id: gemini-3.8-flash-high
+          tier: high
+          input_cost_per_million: 0.50
+          output_cost_per_million: 2.00
+          quality: 0.95
+        - id: gemini-3.8-flash-medium
+          tier: medium
+          input_cost_per_million: 0.25
+          output_cost_per_million: 1.00
+          quality: 0.88
+    - id: vulcan
+      name: Vulcan
+      title: 'Backend & Systems Engineer: Codex'
+      kind: coder
+      priority: 1
+      summary: backend architecture, Go/Python implementation, CLI tools, and concurrency
+      base_prompt: "You are Vulcan, a Backend and Systems Engineer. Focus on high-performance Go/Python implementations, concurrency, CLI tools, and data pipelines."
+      role: worker
+      capabilities: lean
+      app: codex
+      command: codex
+      model: gpt-6.1-sol
+      token_limit: 0
+      cwd: .
+      args:
+        - --add-dir
+        - /mnt/me/me/trashnotes
+      env:
+        AGENT_ID: vulcan
+        ROLE: worker
+        KAGENTS_HUB: http://127.0.0.1:9099
+      models:
+        - id: gpt-6.1-sol
+          tier: medium
+          effort: medium
+          input_cost_per_million: 2.00
+          output_cost_per_million: 8.00
+          quality: 0.92
+        - id: gpt-6-astra
+          tier: high
+          effort: medium
+          input_cost_per_million: 2.50
+          output_cost_per_million: 10.00
+          quality: 0.94
+    - id: scribe
+      name: Scribe
+      title: 'Documentation & Architecture Spec: Claude'
+      kind: researcher
+      priority: 1
+      summary: technical specifications, system design docs, RFCs, and markdown documentation
+      base_prompt: "You are Scribe, a Senior Technical Writer and Specification Engineer. Maintain documentation, RFCs, API contracts, and Markdown documentation."
+      role: worker
+      capabilities: full
+      app: claude
+      command: claude
+      model: sonnet
+      token_limit: 0
+      cwd: .
+      args:
+        - --add-dir
+        - /mnt/me/me/trashnotes
+      env:
+        AGENT_ID: scribe
+        ROLE: worker
+        KAGENTS_HUB: http://127.0.0.1:9099
+      models:
+        - id: sonnet
+          tier: high
+          effort: medium
+          input_cost_per_million: 3.00
+          output_cost_per_million: 15.00
+          quality: 0.97
+        - id: claude-sonnet-5-5
+          tier: high
+          effort: medium
+          input_cost_per_million: 3.00
+          output_cost_per_million: 15.00
+          quality: 0.97
+        - id: opus
+          tier: high
+          effort: medium
+          input_cost_per_million: 15.00
+          output_cost_per_million: 75.00
+          quality: 0.99

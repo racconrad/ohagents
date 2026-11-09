@@ -1,0 +1,14 @@
+# Binaries
+/bin/
+/kagents
+*.exe
+*.dll
+*.so
+*.dylib
+
+# Test artifacts
+*.test
+*.out
+
+# Sockets and local runtime
+*.sock
