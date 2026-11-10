@@ -13,22 +13,29 @@ func (m DashboardModel) agentDetails() string {
 	if agent == nil {
 		return "Select an agent above.\n\nCLI readiness does not verify provider sign-in."
 	}
-	lines := []string{heading.Render(agentGlyph(agent) + " " + safeText(agent.Title))}
+
+	var lines []string
+
+	// Section 1: Profile & Identity
+	lines = append(lines, heading.Render("▸ 🏷️ Agent Profile: "+agentGlyph(agent)+" "+safeText(agent.Title)))
 	if agent.ID == m.activeLeaderID {
-		lines = append(lines, active.Render("Main orchestrator"))
-	}
-	if agent.Workspace != "" {
-		lines = append(lines, "Folder: "+safeText(agent.Workspace))
+		lines = append(lines, active.Render("  ★ Main orchestrator"))
 	}
 	if agent.Kind != "" || agent.Priority > 0 {
-		lines = append(lines, fmt.Sprintf("Type: %s │ Order: %d │ Role: %s", safeText(agent.Kind), agent.Priority, safeText(agent.Role)))
+		lines = append(lines, fmt.Sprintf("  Type: %s │ Order: %d │ Role: %s", safeText(agent.Kind), agent.Priority, safeText(agent.Role)))
+	}
+	if agent.Workspace != "" {
+		lines = append(lines, "  Folder: "+safeText(agent.Workspace))
 	}
 	if agent.Summary != "" {
-		lines = append(lines, safeText(agent.Summary))
+		lines = append(lines, "  "+safeText(agent.Summary))
 	}
 	if len(agent.Tasks) > 0 {
-		lines = append(lines, "Tasks: "+safeText(strings.Join(agent.Tasks, ", ")))
+		lines = append(lines, "  Tasks: "+safeText(strings.Join(agent.Tasks, ", ")))
 	}
+	lines = append(lines, "")
+
+	// Section 2: Live Activity & State
 	stateStr := safeText(agent.Status)
 	if agent.Status == "ERROR" {
 		stateStr = danger.Render("󰅚 ERROR (unusable until reset)")
@@ -37,21 +44,38 @@ func (m DashboardModel) agentDetails() string {
 	} else {
 		stateStr = "󰄬 " + safeText(agent.Status)
 	}
-	lines = append(lines, "State: "+stateStr, "Connection: "+connectionLabel(agent.Connection))
+	lines = append(lines, heading.Render("▸ ⚡ Live Activity & State"))
+	lines = append(lines, "  State: "+stateStr+" │ Connection: "+connectionLabel(agent.Connection))
 	process := safeText(agent.ProcessState)
 	if process == "" {
 		process = "not reported"
 	}
 	if agent.PID > 0 {
-		lines = append(lines, fmt.Sprintf("Process: %d / %s", agent.PID, process))
+		lines = append(lines, fmt.Sprintf("  Process: %d / %s", agent.PID, process))
 	} else {
-		lines = append(lines, "Process: "+process)
+		lines = append(lines, "  Process: "+process)
 	}
+	if !agent.TaskStartTime.IsZero() && (agent.Status == "WORKING" || agent.Status == "PLANNING") {
+		lines = append(lines, "  Elapsed: "+elapsed(agent.TaskStartTime))
+	}
+	if !agent.LastActivityAt.IsZero() {
+		lines = append(lines, "  Last activity: "+elapsed(agent.LastActivityAt)+" ago")
+	}
+	if agent.Attention {
+		lines = append(lines, warning.Render("  󰀦 Quiet run; check its progress.\n  Silence alone does not prove a stall."))
+	}
+	if !agent.UsageKnown {
+		lines = append(lines, muted.Render("  󰀦 Provider usage is incomplete."))
+	}
+	lines = append(lines, "")
+
+	// Section 3: Token Budget & Resources
+	lines = append(lines, heading.Render("▸ 📊 Token Budget & Resources"))
 	limit := "unlimited"
 	if agent.TokenLimit > 0 {
 		limit = fmt.Sprint(agent.TokenLimit)
 	}
-	lines = append(lines, fmt.Sprintf("Reported: %d/%s tokens", agent.TokensUsed, limit), fmt.Sprintf("Reserved estimate: %d", agent.ReservedTokens), fmt.Sprintf("Unknown estimate: %d", agent.UnverifiedTokens))
+	lines = append(lines, fmt.Sprintf("  Reported: %d/%s tokens", agent.TokensUsed, limit), fmt.Sprintf("  Reserved estimate: %d │ Unknown estimate: %d", agent.ReservedTokens, agent.UnverifiedTokens))
 	if agent.TokenLimit > 0 {
 		usedTotal := agent.TokensUsed + agent.ReservedTokens + agent.UnverifiedTokens
 		pct := int((usedTotal * 100) / agent.TokenLimit)
@@ -61,30 +85,27 @@ func (m DashboardModel) agentDetails() string {
 		barWidth := 10
 		filled := (pct * barWidth) / 100
 		bar := strings.Repeat("█", filled) + strings.Repeat("░", barWidth-filled)
-		lines = append(lines, fmt.Sprintf("Budget: [%s] %d%%", bar, pct))
+		lines = append(lines, fmt.Sprintf("  Budget: [%s] %d%%", bar, pct))
 	}
 	if len(agent.AvailableModels) > 0 {
-		lines = append(lines, "Models: "+strings.Join(agent.AvailableModels, ", "))
+		lines = append(lines, "  Models: "+strings.Join(agent.AvailableModels, ", "))
 	}
-	if !agent.TaskStartTime.IsZero() && (agent.Status == "WORKING" || agent.Status == "PLANNING") {
-		lines = append(lines, "Elapsed: "+elapsed(agent.TaskStartTime))
-	}
-	if !agent.UsageKnown {
-		lines = append(lines, muted.Render("󰀦 Provider usage is incomplete."))
-	}
-	if agent.Attention {
-		lines = append(lines, warning.Render("󰀦 Quiet run; check its progress.\nSilence alone does not prove a stall."))
-	}
-	if !agent.LastActivityAt.IsZero() {
-		lines = append(lines, "Last activity: "+elapsed(agent.LastActivityAt)+" ago")
-	}
+	lines = append(lines, "")
+
+	// Section 4: Latest Task
 	lines = append(lines, m.taskLines(m.selectedTask())...)
 	if m.cancelTaskID != "" {
 		lines = append([]string{warning.Bold(true).Render("󰀦 Cancel this task? y / n"), ""}, lines...)
 	}
-	lines = append(lines, "", muted.Render("Enter opens the Kitty monitor.\nUse /cancel to request task cancellation.\nCLI ready does not mean signed in."))
+	lines = append(lines, "")
+
+	// Section 5: Contextual Actions
+	lines = append(lines, heading.Render("▸ 󰄫 Contextual Actions"))
+	lines = append(lines, muted.Render("  [Enter] 1:1 Chat │ [F2] Action Menu │ [m] Model │ [c] Cancel"))
+
 	return m.cache.wrap(strings.Join(lines, "\n"), max(1, m.details.Width))
 }
+
 func elapsed(start time.Time) string {
 	duration := time.Since(start)
 	if duration < 0 {
@@ -96,11 +117,10 @@ func elapsed(start time.Time) string {
 func (m DashboardModel) detailsContent() string {
 	switch m.sidebarView {
 	case viewTasks:
-		lines := m.taskLines(m.selectedTask())
+		lines := m.taskDetails()
 		if m.cancelTaskID != "" {
 			lines = append([]string{warning.Bold(true).Render("󰀦 Cancel this task? y / n"), ""}, lines...)
 		}
-		lines = append(lines, "", muted.Render("Enter opens the Kitty monitor.\nUse /cancel to request task cancellation."))
 		return m.cache.wrap(strings.Join(lines, "\n"), max(1, m.details.Width))
 	case viewFlow:
 		lines := m.flowDetails()
@@ -114,22 +134,90 @@ func (m DashboardModel) detailsContent() string {
 	return m.agentDetails()
 }
 
+func (m DashboardModel) taskDetails() []string {
+	task := m.selectedTask()
+	if task == nil {
+		return []string{"No tasks available."}
+	}
+
+	var lines []string
+	lines = append(lines, heading.Render("▸ 📋 Task Details: "+safeText(task.ID)))
+	statusGlyph := map[string]string{"completed": "󰄬", "failed": "󰅚", "canceled": "󰜺"}[task.Status]
+	if isLive(*task) {
+		statusGlyph = m.spinner()
+	}
+	lines = append(lines, fmt.Sprintf("  Status: %s %s │ Route: @%s ──> @%s", statusGlyph, safeText(task.Status), safeText(task.From), safeText(task.To)))
+	if task.Duration != "" {
+		lines = append(lines, "  Duration: "+safeText(task.Duration))
+	}
+	if !task.CreatedAt.IsZero() {
+		lines = append(lines, "  Created: "+task.CreatedAt.Format("15:04:05")+" ("+elapsed(task.CreatedAt)+" ago)")
+	}
+	lines = append(lines, "")
+
+	lines = append(lines, heading.Render("▸ 🎯 Instructions"))
+	lines = append(lines, "  "+clip(safeText(task.Task), 400))
+	lines = append(lines, "")
+
+	lines = append(lines, heading.Render("▸ 📤 Output & Diagnostics"))
+	output := task.LiveOutput
+	if task.Output != "" {
+		output = task.Output
+	}
+	if output != "" {
+		lines = append(lines, "  "+safeText(output))
+	} else if task.Status == "running" {
+		lines = append(lines, "  No output yet; the process may still be working.")
+	} else {
+		lines = append(lines, muted.Render("  No output recorded yet."))
+	}
+	if task.Error != "" {
+		lines = append(lines, danger.Render("  󰅚 Error: "+safeText(task.Error)))
+	}
+	if task.OutputBytes > 0 {
+		lines = append(lines, fmt.Sprintf("  Output received: %d bytes", task.OutputBytes))
+	}
+	lines = append(lines, "")
+
+	lines = append(lines, heading.Render("▸ 󰄫 Actions"))
+	lines = append(lines, muted.Render("  [c] Cancel task │ [Enter] Chat with @"+safeText(task.To)+" │ [F2] Action Menu"))
+	return lines
+}
+
 func (m DashboardModel) flowDetails() []string {
 	if len(m.flow) == 0 {
 		return []string{"", "No plan phases active."}
 	}
 	idx := min(m.taskCursor, max(0, len(m.flow)-1))
 	step := m.flow[idx]
-	lines := []string{
-		"",
-		heading.Render("Plan Phase: " + safeText(step.ID)),
-		"Status: " + safeText(step.Status),
-		"Assigned Agent: @" + safeText(step.Agent),
-		"Task: " + clip(safeText(step.Task), 300),
+
+	var lines []string
+	statusBadge := step.Status
+	switch step.Status {
+	case "done", "completed":
+		statusBadge = active.Render("✓ " + step.Status)
+	case "running":
+		statusBadge = warning.Render(m.spinner() + " running")
+	case "failed", "blocked":
+		statusBadge = danger.Render("✗ " + step.Status)
 	}
+	agent := step.Agent
+	if agent == "" {
+		agent = "auto"
+	}
+	lines = append(lines, heading.Render("▸ 󰈔 Plan Phase: "+safeText(step.ID)))
+	lines = append(lines, fmt.Sprintf("  Status: %s │ Assigned Worker: @%s", statusBadge, safeText(agent)))
 	if step.Note != "" {
-		lines = append(lines, "Note: "+safeText(step.Note))
+		lines = append(lines, "  Note: "+safeText(step.Note))
 	}
+	lines = append(lines, "")
+
+	lines = append(lines, heading.Render("▸ 📝 Phase Instructions"))
+	lines = append(lines, "  "+clip(safeText(step.Task), 400))
+	lines = append(lines, "")
+
+	lines = append(lines, heading.Render("▸ 󰄫 Phase Actions"))
+	lines = append(lines, muted.Render("  [Enter] Chat with @"+safeText(agent)+" │ [/solve] Human Solve │ [/go] Resume │ [F2] Action Menu"))
 	return lines
 }
 
@@ -143,22 +231,20 @@ func (m DashboardModel) worktreeDetails() []string {
 	if branch == "" {
 		branch = "main"
 	}
-	lines := []string{
-		"",
-		heading.Render("󰙅 Worktree: " + safeText(wt.Path)),
-		"Branch: " + safeText(branch),
-		fmt.Sprintf("Active running: %t", wt.Active),
-	}
+
+	var lines []string
+	lines = append(lines, heading.Render("▸ 󰙅 Worktree: "+safeText(wt.Path)))
+	lines = append(lines, fmt.Sprintf("  Branch: %s │ Active running: %t", safeText(branch), wt.Active))
 	if wt.Head != "" {
-		lines = append(lines, "HEAD: "+safeText(wt.Head))
+		lines = append(lines, "  HEAD: "+safeText(wt.Head))
 	}
 	if len(wt.Agents) > 0 {
-		lines = append(lines, "Configured Agents: "+strings.Join(wt.Agents, ", "))
+		lines = append(lines, "  Assigned Agents: "+strings.Join(wt.Agents, ", "))
 	}
-	lines = append(lines, "", muted.Render("Press 'd' or Enter to inspect git diff"))
+	lines = append(lines, "")
 
 	if diff, ok := m.worktreeDiffs[wt.Path]; ok && strings.TrimSpace(diff) != "" {
-		lines = append(lines, "", heading.Render("󰊢 Git Diff:"), muted.Render(strings.Repeat("─", max(10, m.details.Width-4))))
+		lines = append(lines, heading.Render("▸ 󰊢 Git Diff Preview:"))
 		for _, line := range strings.Split(diff, "\n") {
 			if strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++") {
 				lines = append(lines, active.Render(line))
@@ -172,7 +258,11 @@ func (m DashboardModel) worktreeDetails() []string {
 				lines = append(lines, line)
 			}
 		}
+		lines = append(lines, "")
 	}
+
+	lines = append(lines, heading.Render("▸ 󰄫 Worktree Actions"))
+	lines = append(lines, muted.Render("  [d] / [Enter] Inspect full Git diff │ [F2] Action Menu"))
 	return lines
 }
 
@@ -192,7 +282,7 @@ func clip(text string, limit int) string {
 
 func (m DashboardModel) taskLines(task *hub.TaskRecord) []string {
 	if task == nil {
-		return []string{"", "No task has run on this agent yet."}
+		return []string{"", heading.Render("Latest task"), "No task has run on this agent yet."}
 	}
 	lines := []string{"", heading.Render("Latest task"), clip(safeText(task.Task), 400), "Status: " + safeText(task.Status)}
 	if !task.CompletedAt.IsZero() {

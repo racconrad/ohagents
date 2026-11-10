@@ -35,6 +35,10 @@ func (m *DashboardModel) handleKey(msg tea.KeyMsg) (bool, tea.Cmd) {
 		m.palettePicker()
 		return true, nil
 	}
+	if msg.Type == tea.KeyCtrlA {
+		m.openActionsMenu()
+		return true, nil
+	}
 	if m.office {
 		return m.officeKey(msg)
 	}
@@ -131,7 +135,7 @@ func (m *DashboardModel) handleKey(msg tea.KeyMsg) (bool, tea.Cmd) {
 		m.picker = helpPicker()
 		return true, nil
 	case tea.KeyF2:
-		m.leaderPicker()
+		m.openActionsMenu()
 		return true, nil
 	case tea.KeyF3:
 		m.modelPicker(m.agentByID(m.activeLeaderID), "leader-model")
@@ -247,6 +251,21 @@ func (m *DashboardModel) handleKey(msg tea.KeyMsg) (bool, tea.Cmd) {
 	}
 	if m.sidebarFocused {
 		switch msg.String() {
+		case "x":
+			m.openActionsMenu()
+			return true, nil
+		case "c":
+			if task := m.selectedTask(); task != nil && isLive(*task) {
+				m.cancelTaskID = task.ID
+				return true, nil
+			}
+			return true, nil
+		case "r":
+			if agent := m.selectedAgent(); agent != nil {
+				m.notice = "Reactivating agent " + agent.ID + "..."
+				return true, resetAgent(m.hubURL, agent.ID)
+			}
+			return true, nil
 		case "p":
 			return true, triggerPanic(m.hubURL)
 		case "m":

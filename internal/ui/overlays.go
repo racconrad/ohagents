@@ -98,6 +98,14 @@ func (m *DashboardModel) pickerDone(closed bool, chosen *pickItem) tea.Cmd {
 			return copyText(chosen.value, chosen.label)
 		}
 		return m.textInput.Focus()
+	case "actions":
+		return m.executeAction(chosen.value)
+	case "chat-select":
+		m.sidebarFocused = false
+		if chosen.value != "" {
+			return m.openAgentChat(chosen.value)
+		}
+		return m.textInput.Focus()
 	case "complete-mcp":
 		m.sidebarFocused = false
 		val := chosen.value

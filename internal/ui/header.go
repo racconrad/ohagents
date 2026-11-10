@@ -8,6 +8,17 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
+func (m DashboardModel) headerHeight(compact bool) int {
+	h := 3
+	if !compact {
+		h = 4
+	}
+	if m.err != nil || m.connectionErr != nil {
+		h++
+	}
+	return h
+}
+
 func (m DashboardModel) headerLines(compact bool) []string {
 	title := active.Bold(true).Render("kagents")
 	if m.planning {

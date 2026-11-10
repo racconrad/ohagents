@@ -29,7 +29,7 @@ type dashboardLayout struct {
 func (m DashboardModel) layout() dashboardLayout {
 	compact := m.width >= 32 && m.width < 70
 	twoColumns := (m.width >= 70 || compact) && !m.sidebarHidden
-	layout := dashboardLayout{chatWidth: m.width, agentWidth: m.width, top: len(m.headerLines(compact)), twoColumns: twoColumns, compact: compact}
+	layout := dashboardLayout{chatWidth: m.width, agentWidth: m.width, top: m.headerHeight(compact), twoColumns: twoColumns, compact: compact}
 	layout.bodyHeight = max(3, m.height-layout.top-1)
 	if twoColumns {
 		if compact {
@@ -131,9 +131,9 @@ func (m DashboardModel) hint() string {
 	case m.form != nil || m.picker != nil:
 		return "Esc closes this window"
 	case m.sidebarFocused:
-		return "Tab chat │ ↑↓ select │ /help"
+		return "Tab chat │ ↑↓ select │ F2 / [x] actions menu │ [m] model │ [a] add │ /help"
 	}
-	return "Tab sidebar │ Enter send │ /help"
+	return "Tab sidebar │ Enter send │ F2 actions menu │ Ctrl+K palette │ /help"
 }
 
 func (m DashboardModel) flowHeader() string {

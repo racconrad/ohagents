@@ -45,6 +45,8 @@ var builtInCommands = []struct {
 	{"/back", "Return to orchestrator chat"},
 	{"/office", "Open the office view: every agent at a glance (F7, or 7 in the sidebar)"},
 	{"/floor", "Open the 2D interactive virtual office floor plan"},
+	{"/menu", "Open the Quick Action Menu overlay (F2 or Ctrl+A)"},
+	{"/actions", "Alias for /menu (Quick Action Menu)"},
 	{"/sub", "Open SubChat inspector or dispatch direct action: /sub @<agent> [task]"},
 	{"/sidebar", "Toggle sidebar collapse/fullscreen mode (Ctrl+B)"},
 	{"/tasks", "Switch sidebar to Tasks view"},
@@ -240,6 +242,9 @@ func (m *DashboardModel) handleSlashCommand(input string) (bool, tea.Cmd) {
 		if !m.office {
 			m.toggleOffice()
 		}
+		return true, nil
+	case "/menu", "/actions":
+		m.openActionsMenu()
 		return true, nil
 	case "/sidebar":
 		m.sidebarHidden = !m.sidebarHidden
