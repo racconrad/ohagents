@@ -5,7 +5,6 @@ import (
 	"strings"
 
 	tea "github.com/charmbracelet/bubbletea"
-	"github.com/racconrad/ohagents/internal/hub"
 )
 
 func (m *DashboardModel) handleKey(msg tea.KeyMsg) (bool, tea.Cmd) {
@@ -31,6 +30,10 @@ func (m *DashboardModel) handleKey(msg tea.KeyMsg) (bool, tea.Cmd) {
 	}
 	if m.picker != nil {
 		return true, m.pickerKey(msg)
+	}
+	if msg.Type == tea.KeyCtrlK {
+		m.palettePicker()
+		return true, nil
 	}
 	if m.office {
 		return m.officeKey(msg)
@@ -93,7 +96,7 @@ func (m *DashboardModel) handleKey(msg tea.KeyMsg) (bool, tea.Cmd) {
 		return true, nil
 	}
 	switch msg.Type {
-	case tea.KeyCtrlU, tea.KeyCtrlK:
+	case tea.KeyCtrlU:
 		if !m.sidebarFocused && m.textInput.Value() != "" {
 			m.textInput.Reset()
 			m.notice = "Input cleared"
@@ -303,219 +306,3 @@ func (m *DashboardModel) handleKey(msg tea.KeyMsg) (bool, tea.Cmd) {
 	return false, nil
 }
 
-func (m *DashboardModel) endInputMode() {
-	m.inputMode, m.modelTarget = "", ""
-	m.textInput.Placeholder = "Ask or orchestrate... (/help, @agent, #skill)"
-	m.textInput.SetValue("")
-}
-
-func (m *DashboardModel) setView(view int) {
-	m.sidebarView, m.listStart, m.office = view, 0, false
-	m.details.GotoTop()
-	m.cancelTaskID = ""
-}
-
-func (m *DashboardModel) moveRow(delta int) {
-	if m.projectView() {
-		if n := m.rowCount(); n > 0 {
-			m.taskCursor = (m.taskCursor + delta + n) % n
-			m.details.GotoTop()
-			m.cancelTaskID = ""
-		}
-		return
-	}
-	m.moveSelection(delta)
-}
-
-// focusTarget is the agent whose conversation Enter opens in the sidebar.
-func (m DashboardModel) focusTarget() string {
-	if m.sidebarView == viewTasks {
-		if task := m.selectedTask(); task != nil {
-			return task.To
-		}
-		return ""
-	}
-	if agent := m.selectedAgent(); agent != nil {
-		return agent.ID
-	}
-	return ""
-}
-
-func (m DashboardModel) agentByID(id string) *hub.AgentState {
-	for _, agent := range m.agents {
-		if agent.ID == id {
-			return agent
-		}
-	}
-	return nil
-}
-
-func (m *DashboardModel) handleMouse(msg tea.MouseMsg) {
-	if m.picker != nil || m.form != nil || m.office {
-		return
-	}
-	layout := m.layout()
-	if msg.Y < layout.top || msg.Y >= layout.top+layout.bodyHeight {
-		return
-	}
-	sidebar := layout.twoColumns && msg.X <= layout.agentWidth
-	if !layout.twoColumns {
-		sidebar = m.sidebarFocused
-	}
-	if msg.Button == tea.MouseButtonWheelUp || msg.Button == tea.MouseButtonWheelDown {
-		delta := 3
-		if msg.Button == tea.MouseButtonWheelUp {
-			delta = -3
-		}
-		target := &m.viewport
-		if sidebar {
-			target = &m.details
-		}
-		if delta < 0 {
-			target.LineUp(-delta)
-		} else {
-			target.LineDown(delta)
-		}
-		return
-	}
-	if msg.Button != tea.MouseButtonLeft || msg.Action != tea.MouseActionPress {
-		return
-	}
-	m.sidebarFocused = sidebar
-	if !sidebar {
-		m.textInput.Focus()
-		return
-	}
-	m.textInput.Blur()
-	if top, bottom := m.sidebarHeights(layout); bottom > 0 {
-		if msg.Y >= layout.top+top {
-			row := msg.Y - layout.top - top - 2
-			if !m.projectView() {
-				row--
-				m.setView(viewTasks)
-			}
-			if row >= 0 && row < m.visibleRows()*2 {
-				m.selectRow(m.listStart + row/2)
-			}
-			return
-		}
-		if m.projectView() {
-			m.setView(viewAgents)
-			m.resize()
-		}
-	}
-	row := msg.Y - layout.top - 1 - strings.Count(m.tabs(), "\n") - 1
-	if m.cancelTaskID != "" && m.indicatorMode() {
-		row--
-	}
-	rowHeight := 2
-	if layout.compact {
-		row = msg.Y - layout.top - 2
-		rowHeight = 1
-	}
-	if row >= 0 && row < m.visibleRows()*rowHeight {
-		if index := m.listStart + row/rowHeight; index < m.rowCount() {
-			m.selectRow(index)
-		}
-	}
-}
-
-func (m DashboardModel) selectedIndex() int {
-	for index, agent := range m.agents {
-		if agent.ID == m.selectedAgentID {
-			return index
-		}
-	}
-	return 0
-}
-func (m DashboardModel) selectedAgent() *hub.AgentState {
-	for _, agent := range m.agents {
-		if agent.ID == m.selectedAgentID {
-			return agent
-		}
-	}
-	return nil
-}
-func (m *DashboardModel) selectAgent(id string) {
-	if id != m.selectedAgentID {
-		m.selectedAgentID = id
-		m.details.GotoTop()
-		m.cancelTaskID = ""
-	}
-}
-func (m *DashboardModel) moveSelection(delta int) {
-	if len(m.agents) == 0 {
-		return
-	}
-	index := (m.selectedIndex() + delta + len(m.agents)) % len(m.agents)
-	m.selectAgent(m.agents[index].ID)
-}
-func (m DashboardModel) selectedTask() *hub.TaskRecord {
-	if m.sidebarView == viewTasks {
-		if tasks := m.sortedTasks(); m.taskCursor < len(tasks) {
-			return &tasks[m.taskCursor]
-		}
-		return nil
-	}
-	agent := m.selectedAgent()
-	if agent == nil {
-		return nil
-	}
-	for index := len(m.tasks) - 1; index >= 0; index-- {
-		task := &m.tasks[index]
-		if task.ID == agent.ActiveTaskID || (agent.ActiveTaskID == "" && task.To == agent.ID) {
-			return task
-		}
-	}
-	return nil
-}
-
-func formatSentFiles(text string) string {
-	trimmed := strings.TrimSpace(text)
-	if strings.HasPrefix(trimmed, "[imagen:") || strings.HasPrefix(trimmed, "[archivo:") ||
-		strings.HasPrefix(trimmed, "[image:") || strings.HasPrefix(trimmed, "[file:") {
-		return text
-	}
-
-	lines := strings.Split(text, "\n")
-	formattedLines := make([]string, len(lines))
-	changed := false
-
-	for i, line := range lines {
-		lTrimmed := strings.TrimSpace(line)
-		if lTrimmed == "" {
-			formattedLines[i] = line
-			continue
-		}
-		if strings.HasPrefix(lTrimmed, "[imagen:") || strings.HasPrefix(lTrimmed, "[archivo:") ||
-			strings.HasPrefix(lTrimmed, "[image:") || strings.HasPrefix(lTrimmed, "[file:") {
-			formattedLines[i] = line
-			continue
-		}
-
-		parts := strings.SplitN(lTrimmed, " ", 2)
-		first := parts[0]
-		cleanFirst := strings.Trim(first, `"'`)
-
-		if FileExists(cleanFirst) || LooksLikeFilePath(cleanFirst) {
-			rest := ""
-			if len(parts) > 1 {
-				rest = " " + parts[1]
-			}
-			badge := FormatPathBadge(cleanFirst)
-			formattedLines[i] = badge + rest
-			changed = true
-		} else {
-			formattedLines[i] = line
-		}
-	}
-
-	if changed {
-		return strings.Join(formattedLines, "\n")
-	}
-	return text
-}
-
-func looksLikeFilePath(s string) bool {
-	return LooksLikeFilePath(s)
-}

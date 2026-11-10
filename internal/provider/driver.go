@@ -56,6 +56,8 @@ var drivers = map[string]Driver{
 	"openai":      httpDriver{defaultEndpoint: "https://api.openai.com/v1"},
 	"ollama":      httpDriver{defaultEndpoint: "http://localhost:11434/v1"},
 	"http":        httpDriver{defaultEndpoint: "http://localhost:11434/v1"},
+	"acp":         acpDriver{defaultCommand: "opencode"},
+	"opencode":    acpDriver{defaultCommand: "opencode"},
 }
 
 var profileName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$`)

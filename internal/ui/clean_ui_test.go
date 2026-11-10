@@ -134,7 +134,7 @@ func TestCleanUICopyPicker(t *testing.T) {
 		t.Fatalf("expected copy picker opened, got: %+v", m.picker)
 	}
 
-	view := m.picker.view(70, 20)
+	view := m.picker.frame(70, 20).panel
 	if !strings.Contains(view, "Here is the plan") || !strings.Contains(view, "[Full Transcript]") {
 		t.Fatalf("copy picker missing message preview or transcript: %s", view)
 	}

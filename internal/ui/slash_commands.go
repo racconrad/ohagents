@@ -44,6 +44,7 @@ var builtInCommands = []struct {
 	{"/chat", "Open direct agent chat: /chat <agent-id>"},
 	{"/back", "Return to orchestrator chat"},
 	{"/office", "Open the office view: every agent at a glance (F7, or 7 in the sidebar)"},
+	{"/floor", "Open the 2D interactive virtual office floor plan"},
 	{"/sub", "Open SubChat inspector or dispatch direct action: /sub @<agent> [task]"},
 	{"/sidebar", "Toggle sidebar collapse/fullscreen mode (Ctrl+B)"},
 	{"/tasks", "Switch sidebar to Tasks view"},
@@ -59,6 +60,7 @@ var builtInCommands = []struct {
 	{"/doctor", "Show diagnostic readiness info"},
 	{"/status", "Display agent and token summary"},
 	{"/version", "Display kagents version"},
+	{"/palette", "Open the command palette: commands, agents, models, views, skills"},
 	{"/help", "List all available commands"},
 	{"/exit", "Safely exit kagents application"},
 	{"/quit", "Alias for /exit"},
@@ -219,7 +221,25 @@ func (m *DashboardModel) handleSlashCommand(input string) (bool, tea.Cmd) {
 		}
 		return true, nil
 	case "/office":
-		m.toggleOffice()
+		if arg == "floor" {
+			m.officeFloor = true
+			if !m.office {
+				m.toggleOffice()
+			}
+		} else if arg == "grid" {
+			m.officeFloor = false
+			if !m.office {
+				m.toggleOffice()
+			}
+		} else {
+			m.toggleOffice()
+		}
+		return true, nil
+	case "/floor":
+		m.officeFloor = true
+		if !m.office {
+			m.toggleOffice()
+		}
 		return true, nil
 	case "/sidebar":
 		m.sidebarHidden = !m.sidebarHidden
@@ -311,6 +331,9 @@ func (m *DashboardModel) handleSlashCommand(input string) (bool, tea.Cmd) {
 			m.notice = "Synchronizing Obsidian vault..."
 			return true, syncObsidian(m.hubURL, action)
 		}
+	case "/palette":
+		m.palettePicker()
+		return true, nil
 	case "/help", "/?", "/ayuda":
 		m.picker = helpPicker()
 		m.notice = "Commands: /leader /model /effort /skills /mcp /attach /inspect /tasks /obsidian /agents /flow /panels /clear /panic /history /restore /tokens /solve /reactivate /copy /transcript /cancel /exit"

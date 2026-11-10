@@ -128,7 +128,7 @@ func TestModelPickerSwitchesLeaderModel(t *testing.T) {
 	m.agents[0].Catalog = []config.ModelConfig{{ID: "opus", Tier: "high", InputCostPerMillion: 15, OutputCostPerMillion: 75}}
 	next, _ := m.Update(tea.KeyMsg{Type: tea.KeyF3})
 	m = next.(DashboardModel)
-	if m.picker == nil || m.picker.cursor != 1 || !strings.Contains(m.picker.view(70, 20), "$15.00 in") {
+	if m.picker == nil || m.picker.cursor != 1 || !strings.Contains(m.picker.frame(70, 20).panel, "$15.00 in") {
 		t.Fatalf("model picker not showing current model and price: %+v", m.picker)
 	}
 	var payload map[string]string

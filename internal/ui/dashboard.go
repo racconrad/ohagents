@@ -39,6 +39,7 @@ type DashboardModel struct {
 	sidebarView, taskCursor, msgCursor                                                          int
 	reveal                                                                                      bool
 	office                                                                                      bool // the office view replaces the chat and sidebar
+	officeFloor                                                                                 bool // true to render 2D animated floor simulation; false for desk grid
 	officeTop                                                                                   int  // first visible desk row
 	providerUsage                                                                               []usage.Snapshot
 	queue                                                                                       []hub.QueuedTask
@@ -146,9 +147,14 @@ func (m DashboardModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, cmd
 		}
 	case tea.MouseMsg:
-		m.handleMouse(msg)
+		var cmd tea.Cmd
+		if m.picker != nil {
+			cmd = m.pickerMouse(msg)
+		} else {
+			m.handleMouse(msg)
+		}
 		m.refreshViews()
-		return m, nil
+		return m, cmd
 	case tea.WindowSizeMsg:
 		m.width, m.height = max(1, msg.Width), max(1, msg.Height)
 		m.isLoaded = true

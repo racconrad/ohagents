@@ -31,7 +31,11 @@ func (m *DashboardModel) formKey(msg tea.KeyMsg) tea.Cmd {
 }
 
 func (m *DashboardModel) pickerKey(msg tea.KeyMsg) tea.Cmd {
-	closed, chosen := m.picker.key(msg)
+	return m.pickerDone(m.picker.key(msg))
+}
+
+// pickerDone closes the picker when asked and runs what the chosen item stands for.
+func (m *DashboardModel) pickerDone(closed bool, chosen *pickItem) tea.Cmd {
 	if !closed {
 		return nil
 	}
@@ -65,18 +69,14 @@ func (m *DashboardModel) pickerKey(msg tea.KeyMsg) tea.Cmd {
 		m.sidebarFocused = false
 		m.applyCompletion("mcp:" + chosen.value + " ")
 		return m.textInput.Focus()
-	case "complete-file":
-		m.sidebarFocused = false
-		val := chosen.value
-		if !strings.HasSuffix(val, "/") {
-			if isImageFile(val) {
-				val = "[imagen: " + val + "] "
-			} else {
-				val = "[archivo: " + val + "] "
-			}
+	case "palette":
+		if chosen.group == groupSkills {
+			m.sidebarFocused = false
+			m.applyCompletion(chosen.value + " ")
+			return m.textInput.Focus()
 		}
-		m.applyCompletion(val)
-		return m.textInput.Focus()
+		_, cmd := m.handleSlashCommand(chosen.value)
+		return cmd
 	case "help":
 		m.sidebarFocused = false
 		if chosen.value != "" {
@@ -98,7 +98,7 @@ func (m *DashboardModel) pickerKey(msg tea.KeyMsg) tea.Cmd {
 			return copyText(chosen.value, chosen.label)
 		}
 		return m.textInput.Focus()
-	case "complete-agent", "complete-cmd", "complete-mcp":
+	case "complete-mcp":
 		m.sidebarFocused = false
 		val := chosen.value
 		if !strings.HasSuffix(val, "/") {
@@ -130,30 +130,35 @@ func (m *DashboardModel) modelPicker(agent *hub.AgentState, kind string) {
 		m.err = fmt.Errorf("no agent selected")
 		return
 	}
-	p := &picker{kind: kind, title: "Model for " + agentName(agent), target: agent.ID}
+	p := &picker{kind: kind, title: "Model for " + agentName(agent), target: agent.ID, placeholder: "Search models"}
 	for i, id := range agent.AvailableModels {
-		detail := "configured"
-		for _, model := range agent.Catalog {
-			if model.ID == id {
-				detail = model.Tier
-				if model.Effort != "" {
-					detail += " · effort " + model.Effort
-				}
-				if model.InputCostPerMillion > 0 || model.OutputCostPerMillion > 0 {
-					detail += fmt.Sprintf(" · $%.2f in / $%.2f out per M", model.InputCostPerMillion, model.OutputCostPerMillion)
-				}
-			}
+		current := id == agent.Model
+		if current {
+			p.cursor = i
 		}
-		label := id
-		if id == agent.Model {
-			label, p.cursor = "● "+id, i
-		}
-		p.items = append(p.items, pickItem{label: label, detail: detail, value: id})
+		p.items = append(p.items, pickItem{label: id, detail: modelDetail(agent, id), meta: safeText(agent.App), value: id, current: current})
 	}
 	if kind == "model" {
 		p.items = append(p.items, pickItem{label: "Custom model…", detail: "type any model name", value: ""})
 	}
 	m.picker = p
+}
+
+// modelDetail is the secondary line for a model: tier, effort and price when the catalog knows them.
+func modelDetail(agent *hub.AgentState, id string) string {
+	detail := "configured"
+	for _, model := range agent.Catalog {
+		if model.ID == id {
+			detail = model.Tier
+			if model.Effort != "" {
+				detail += " · effort " + model.Effort
+			}
+			if model.InputCostPerMillion > 0 || model.OutputCostPerMillion > 0 {
+				detail += fmt.Sprintf(" · $%.2f in / $%.2f out per M", model.InputCostPerMillion, model.OutputCostPerMillion)
+			}
+		}
+	}
+	return detail
 }
 
 // leaderPicker lists agents in hub order (priority first) with provider availability.
@@ -162,9 +167,9 @@ func (m *DashboardModel) leaderPicker() {
 		m.err = fmt.Errorf("no configured agents; check agents.yaml")
 		return
 	}
-	p := &picker{kind: "leader", title: "Orchestrator"}
+	p := &picker{kind: "leader", title: "Orchestrator", placeholder: "Search agents"}
 	for i, agent := range m.agents {
-		parts := []string{agent.App}
+		var parts []string
 		if agent.Kind != "" {
 			parts = append(parts, agent.Kind)
 		}
@@ -172,20 +177,20 @@ func (m *DashboardModel) leaderPicker() {
 			parts = append(parts, fmt.Sprintf("#%d", agent.Priority))
 		}
 		parts = append(parts, connectionLabel(agent.Connection))
-		if agent.ID == m.activeLeaderID {
-			parts = append(parts, "(current)")
+		current := agent.ID == m.activeLeaderID
+		if current {
 			p.cursor = i
 		}
 		unavailable := agent.Connection == "unavailable" || agent.Connection == "disabled"
-		p.items = append(p.items, pickItem{label: agentGlyph(agent) + " " + agentName(agent), detail: strings.Join(parts, " · "), value: agent.ID, disabled: unavailable})
+		p.items = append(p.items, pickItem{label: agentGlyph(agent) + " " + agentName(agent), detail: strings.Join(parts, " · "), meta: safeText(agent.App), value: agent.ID, disabled: unavailable, current: current})
 	}
 	m.picker = p
 }
 
 func skillPicker(skills []hub.Skill) *picker {
-	p := &picker{kind: "skill", title: "Skills and plugins"}
+	p := &picker{kind: "skill", title: "Skills and plugins", placeholder: "Search skills"}
 	for _, skill := range skills {
-		p.items = append(p.items, pickItem{label: "/" + skill.Name, detail: "[" + skill.Kind + "] " + skill.Description, value: skill.Name})
+		p.items = append(p.items, pickItem{label: "/" + skill.Name, detail: skill.Description, meta: skill.Kind, value: skill.Name})
 	}
 	if len(p.items) == 0 {
 		p.items = []pickItem{{label: "no skills found", detail: "add some under ~/.claude/skills", disabled: true}}
@@ -202,27 +207,6 @@ func mcpPicker(items []hub.MCPItem, filter string) *picker {
 	return p
 }
 
-func commandAndSkillPicker(skills []hub.Skill, filter string) *picker {
-	p := &picker{kind: "complete-cmd", title: "Commands and skills", filter: filter}
-	p.items = commandAndSkillItems(skills)
-	return p
-}
-
-func agentPicker(agents []*hub.AgentState, filter string) *picker {
-	p := &picker{kind: "complete-agent", title: "Select agent (@)", filter: filter}
-	p.items = agentItems(agents)
-	return p
-}
-
-func filePicker(rootDir, filter string) *picker {
-	p := &picker{kind: "complete-file", title: "Select file or directory", filter: filter}
-	p.items = fileItems(rootDir, filter)
-	if len(p.items) == 0 {
-		p.items = []pickItem{{label: "no matching files", detail: rootDir, disabled: true}}
-	}
-	return p
-}
-
 func isImageFile(path string) bool {
 	ext := strings.ToLower(filepath.Ext(strings.TrimSuffix(path, "/")))
 	switch ext {
@@ -230,94 +214,4 @@ func isImageFile(path string) bool {
 		return true
 	}
 	return false
-}
-
-func helpPicker() *picker {
-	p := &picker{kind: "help", title: "Help & Commands Overlay"}
-	for _, cmd := range builtInCommands {
-		p.items = append(p.items, pickItem{label: cmd.name, detail: cmd.description, value: cmd.name})
-	}
-	shortcuts := []struct{ key, desc string }{
-		{"Tab", "Autocomplete command/agent/file, or toggle focus"},
-		{"Ctrl+C", "Exit cleanly from any state"},
-		{"Ctrl+P", "Emergency panic stop (halt tasks, clear queue)"},
-		{"Ctrl+L", "Clear chat session and context"},
-		{"Ctrl+Y", "Copy selected message to clipboard"},
-		{"Ctrl+F", "Search conversation history (/search)"},
-		{"Ctrl+T", "Copy full conversation transcript"},
-		{"Alt+Up / Alt+Down", "Navigate and select conversation messages to copy"},
-		{"F1", "Open this Help and shortcuts overlay"},
-		{"F2", "Switch active orchestrator / leader"},
-		{"F3", "Change orchestrator model"},
-		{"F4", "Change selected worker agent model"},
-		{"F5", "Cycle reasoning effort (auto/low/medium/high/max)"},
-		{"F7", "Open or close the office view (arrows move, Enter opens a chat, Esc goes back)"},
-	}
-	for _, sc := range shortcuts {
-		p.items = append(p.items, pickItem{label: "[" + sc.key + "]", detail: sc.desc, value: ""})
-	}
-	return p
-}
-
-func copyPicker(messages []hub.ChatMessage, transcriptText string) *picker {
-	p := &picker{kind: "copy", title: "Select Message to Copy"}
-	if transcriptText != "" {
-		p.items = append(p.items, pickItem{
-			label:  "󰈔 [Full Transcript]",
-			detail: "Copy entire conversation transcript as Markdown",
-			value:  transcriptText,
-		})
-	}
-	visible := visibleMessages(messages)
-	for i := len(visible) - 1; i >= 0; i-- {
-		msg := visible[i]
-		who := "Assistant"
-		if isUserMessage(msg) {
-			who = "You"
-		} else if msg.AgentID != "" {
-			who = msg.AgentID
-		}
-		preview := strings.ReplaceAll(safeText(msg.Text), "\n", " ")
-		if len(preview) > 60 {
-			preview = preview[:57] + "..."
-		}
-		label := fmt.Sprintf("#%d %s", i+1, who)
-		p.items = append(p.items, pickItem{
-			label:  label,
-			detail: preview,
-			value:  msg.Text,
-		})
-	}
-	if len(p.items) == 0 {
-		p.items = append(p.items, pickItem{label: "No messages yet", detail: "Conversation is empty", disabled: true})
-	}
-	return p
-}
-
-func searchPicker(messages []hub.ChatMessage, initialQuery string) *picker {
-	p := &picker{kind: "search", title: "Search Conversation History (/search or Ctrl+F)", filter: initialQuery}
-	visible := visibleMessages(messages)
-	for i := len(visible) - 1; i >= 0; i-- {
-		msg := visible[i]
-		who := "Assistant"
-		if isUserMessage(msg) {
-			who = "You"
-		} else if msg.AgentID != "" {
-			who = msg.AgentID
-		}
-		preview := strings.ReplaceAll(safeText(msg.Text), "\n", " ")
-		if len(preview) > 60 {
-			preview = preview[:57] + "..."
-		}
-		label := fmt.Sprintf("#%d %s", i+1, who)
-		p.items = append(p.items, pickItem{
-			label:  label,
-			detail: preview,
-			value:  msg.Text,
-		})
-	}
-	if len(p.items) == 0 {
-		p.items = append(p.items, pickItem{label: "No messages yet", detail: "Conversation is empty", disabled: true})
-	}
-	return p
 }

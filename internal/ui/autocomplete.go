@@ -57,7 +57,7 @@ func agentItems(agents []*hub.AgentState) []pickItem {
 func skillTagItems(skills []hub.Skill) []pickItem {
 	var items []pickItem
 	for _, sk := range skills {
-		items = append(items, pickItem{label: "#" + sk.Name, detail: "[" + sk.Kind + "] " + sk.Description, value: "#" + sk.Name})
+		items = append(items, pickItem{label: "#" + sk.Name, detail: sk.Description, meta: sk.Kind, value: "#" + sk.Name})
 	}
 	return items
 }
@@ -65,10 +65,10 @@ func skillTagItems(skills []hub.Skill) []pickItem {
 func commandAndSkillItems(skills []hub.Skill) []pickItem {
 	var items []pickItem
 	for _, cmd := range builtInCommands {
-		items = append(items, pickItem{label: cmd.name, detail: "[command] " + cmd.description, value: cmd.name})
+		items = append(items, pickItem{label: cmd.name, detail: cmd.description, meta: commandKeys[cmd.name], value: cmd.name})
 	}
 	for _, sk := range skills {
-		items = append(items, pickItem{label: "/" + sk.Name, detail: "[" + sk.Kind + "] " + sk.Description, value: "/" + sk.Name})
+		items = append(items, pickItem{label: "/" + sk.Name, detail: sk.Description, meta: sk.Kind, value: "/" + sk.Name})
 	}
 	return items
 }
@@ -76,7 +76,7 @@ func commandAndSkillItems(skills []hub.Skill) []pickItem {
 func mcpItemsList(mcpItems []hub.MCPItem) []pickItem {
 	var items []pickItem
 	for _, it := range mcpItems {
-		items = append(items, pickItem{label: "mcp:" + it.Name, detail: it.Description, value: "mcp:" + it.Name})
+		items = append(items, pickItem{label: "mcp:" + it.Name, detail: it.Description, meta: it.Source, value: "mcp:" + it.Name})
 	}
 	return items
 }
@@ -135,18 +135,12 @@ func fileItems(rootDir, query string) []pickItem {
 	return items
 }
 
+// filterItems keeps the items that fuzzy-match query, best first.
 func filterItems(items []pickItem, query string) []pickItem {
 	if query == "" {
 		return items
 	}
-	q := strings.ToLower(query)
-	var out []pickItem
-	for _, it := range items {
-		if strings.Contains(strings.ToLower(it.label+" "+it.detail+" "+it.value), q) {
-			out = append(out, it)
-		}
-	}
-	return out
+	return (&picker{items: items, filter: query}).visible()
 }
 
 type autocompleteDropdown struct {
@@ -157,6 +151,19 @@ type autocompleteDropdown struct {
 	start    int
 	end      int
 	kind     string
+}
+
+// query is what the user typed after the trigger prefix; files are listed, not searched.
+func (d *autocompleteDropdown) query() string {
+	if d.kind == "complete-file" {
+		return ""
+	}
+	for _, prefix := range []string{"@", "#", "/", "mcp:"} {
+		if strings.HasPrefix(d.token, prefix) {
+			return strings.TrimPrefix(d.token, prefix)
+		}
+	}
+	return d.token
 }
 
 func (d *autocompleteDropdown) next() {

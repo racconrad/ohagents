@@ -108,16 +108,21 @@ func (m *DashboardModel) officeKey(msg tea.KeyMsg) (bool, tea.Cmd) {
 		m.officeMove(len(m.agents))
 	case "f1":
 		m.picker = helpPicker()
+	case "v", "V", " ":
+		m.officeFloor = !m.officeFloor
 	}
 	return true, nil
 }
 
 func officeHint() string {
-	return "←↑↓→ move │ Tab next │ Enter open chat │ Esc back │ F1 help"
+	return "←↑↓→ move │ Tab next │ v floor/grid │ Enter chat │ Esc back │ F1 help"
 }
 
 // officeView renders from the status the model already holds; it never calls the hub.
 func (m DashboardModel) officeView(layout dashboardLayout) string {
+	if m.officeFloor {
+		return m.officeFloorView(layout)
+	}
 	width, height := m.width, layout.bodyHeight
 	g := m.officeGeom(width, height)
 	lines := []string{m.officeTitle(width, g), ""}

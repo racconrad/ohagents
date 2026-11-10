@@ -18,7 +18,7 @@ var (
 	danger   = lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#DC2626", Dark: "#F87171"})
 	active   = lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#0284C7", Dark: "#38BDF8"})
 	accent   = lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#7C3AED", Dark: "#A78BFA"})
-	selected = lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#FFFFFF", Dark: "#FFFFFF"}).Background(lipgloss.AdaptiveColor{Light: "#0284C7", Dark: "#0369A1"}).Bold(true)
+	selected = lipgloss.NewStyle().Foreground(lipgloss.AdaptiveColor{Light: "#FFFFFF", Dark: "#FFFFFF"}).Background(lipgloss.AdaptiveColor{Light: "#0369A1", Dark: "#0369A1"}).Bold(true)
 )
 
 type dashboardLayout struct {
@@ -71,24 +71,21 @@ func (m DashboardModel) View() string {
 	if m.office {
 		body = m.officeView(layout)
 	}
-	if overlay := m.overlay(layout); overlay != "" {
+	if overlay := m.overlay(layout, body); overlay != "" {
 		body = overlay
 	}
 	lines = append(lines, body, muted.Render(m.hint()))
 	return fitView(strings.Join(lines, "\n"), m.width, m.height)
 }
-func (m DashboardModel) overlay(layout dashboardLayout) string {
-	width := min(m.width, 76)
-	var box string
+func (m DashboardModel) overlay(layout dashboardLayout, body string) string {
 	switch {
 	case m.form != nil:
-		box = m.form.view(width, layout.bodyHeight)
+		box := m.form.view(min(m.width, 76), layout.bodyHeight)
+		return lipgloss.Place(m.width, layout.bodyHeight, lipgloss.Center, lipgloss.Top, box)
 	case m.picker != nil:
-		box = m.picker.view(width, layout.bodyHeight)
-	default:
-		return ""
+		return m.picker.overlay(body, m.width, layout.bodyHeight)
 	}
-	return lipgloss.Place(m.width, layout.bodyHeight, lipgloss.Center, lipgloss.Top, box)
+	return ""
 }
 
 func (m DashboardModel) pathLine() string {
@@ -181,23 +178,16 @@ func (m DashboardModel) renderDropdown(width, height int) string {
 	}
 	end := min(len(m.dropdown.items), start+maxItems)
 
-	for i := start; i < end; i++ {
-		item := m.dropdown.items[i]
-		marker := "  "
-		lineContent := item.label
-		if item.detail != "" {
-			lineContent += " " + muted.Render(item.detail)
-		}
-		if i == m.dropdown.selected {
-			marker = active.Bold(true).Render("▸ ")
-			lineContent = selected.Render(ansi.Truncate(item.label, boxWidth-8, ""))
-			if item.detail != "" {
-				lineContent += " " + active.Render(ansi.Truncate(item.detail, max(0, boxWidth-ansi.StringWidth(item.label)-10), ""))
-			}
-		}
-		truncated := ansi.Truncate(marker+lineContent, boxWidth-4, "")
-		padding := strings.Repeat(" ", max(0, boxWidth-4-ansi.StringWidth(truncated)))
-		lines = append(lines, active.Render("│ ")+truncated+padding+active.Render(" │"))
+	iw := boxWidth - 4
+	query := m.dropdown.query()
+	rows := make([]pickMatch, 0, end-start)
+	for _, item := range m.dropdown.items[start:end] {
+		_, label, detail, _ := matchItem(query, item, true)
+		rows = append(rows, pickMatch{item, label, detail})
+	}
+	col := labelColumn(rows, iw, false)
+	for i, row := range rows {
+		lines = append(lines, active.Render("│ ")+pickRow(row, start+i == m.dropdown.selected, false, iw, col)+active.Render(" │"))
 	}
 	lines = append(lines, active.Render("╰"+strings.Repeat("─", max(0, boxWidth-2))+"╯"))
 	return strings.Join(lines, "\n")
