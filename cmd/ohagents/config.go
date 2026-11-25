@@ -13,7 +13,7 @@ import (
 func cmdInit(args []string) {
 	fs := flag.NewFlagSet("init", flag.ExitOnError)
 	outPath := fs.String("out", "agents.yaml", "Path to output configuration file")
-	isGlobal := fs.Bool("global", false, "Initialize user-wide global configuration in ~/.config/kagents/agents.yaml")
+	isGlobal := fs.Bool("global", false, "Initialize user-wide global configuration in ~/.config/ohagents/agents.yaml")
 	yes := fs.Bool("yes", false, "Include every detected agent CLI without prompting")
 	_ = fs.Parse(args)
 
@@ -50,7 +50,7 @@ func cmdInit(args []string) {
 		fmt.Println("Projects will now automatically inherit these agents unless overridden in local agents.yaml.")
 	} else {
 		fmt.Printf("Created default agent mesh configuration in %s\n", dest)
-		fmt.Println("Review agents.yaml and run 'kagents launch' to start.")
+		fmt.Println("Review agents.yaml and run 'ohagents launch' or 'ohagents mcp serve' to start.")
 	}
 }
 

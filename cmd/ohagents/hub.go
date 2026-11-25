@@ -4,16 +4,16 @@ import (
 	"context"
 	"flag"
 	"fmt"
-	"github.com/racconrad/ohagents/internal/hub"
 	"os"
 	"os/signal"
 	"time"
+
+	"github.com/racconrad/ohagents/internal/hub"
 )
 
 func cmdHub(args []string) {
 	fs := flag.NewFlagSet("hub", flag.ExitOnError)
 	confPath := fs.String("config", "agents.yaml", "Path to agents.yaml")
-	standalone := fs.Bool("standalone", false, "Disable terminal pane control")
 	_ = fs.Parse(args)
 
 	cfg, err := loadConfigOrExit(*confPath)
@@ -21,11 +21,8 @@ func cmdHub(args []string) {
 		os.Exit(1)
 	}
 
-	if *standalone {
-		cfg.Kitty.Socket = ""
-	}
 	server := hub.NewServer(cfg)
-	fmt.Printf("Starting Delegation Hub on %s (Ctrl+C to stop)...\n", cfg.Hub.Listen)
+	fmt.Printf("Starting ohagents Hub on %s (Ctrl+C to stop)...\n", cfg.Hub.Listen)
 	ctx, stopSignals := signal.NotifyContext(context.Background(), endSignals...)
 	defer stopSignals()
 	failed := make(chan error, 1)

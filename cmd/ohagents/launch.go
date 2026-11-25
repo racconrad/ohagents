@@ -17,14 +17,13 @@ import (
 func cmdLaunch(args []string) {
 	fs := flag.NewFlagSet("launch", flag.ExitOnError)
 	confPath := fs.String("config", "", "Path to agents.yaml (optional, uses global if omitted)")
-	standalone := fs.Bool("standalone", false, "Disable pane control when starting a new hub")
 	_ = fs.Parse(args)
 
-	runUnifiedApp(*confPath, *standalone)
+	runUnifiedApp(*confPath)
 }
 
-func runUnifiedApp(confPath string, standalone bool) {
-	_, hubURL, stop, err := startHub(confPath, standalone)
+func runUnifiedApp(confPath string) {
+	_, hubURL, stop, err := startHub(confPath)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "%v\n", err)
 		os.Exit(1)
@@ -41,11 +40,8 @@ func runUnifiedApp(confPath string, standalone bool) {
 
 // startHub reuses a running hub or starts one in this process. stop shuts down only a hub it started.
 // cfg is nil when a hub was already running and the config could not be loaded.
-func startHub(confPath string, standalone bool) (cfg *config.Config, hubURL string, stop func(), err error) {
+func startHub(confPath string) (cfg *config.Config, hubURL string, stop func(), err error) {
 	cfg, loadErr := config.Load(confPath)
-	if loadErr == nil && standalone {
-		cfg.Kitty.Socket = ""
-	}
 	hubAddr := "127.0.0.1:9099"
 	if loadErr == nil && cfg.Hub.Listen != "" {
 		hubAddr = cfg.Hub.Listen

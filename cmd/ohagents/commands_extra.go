@@ -16,6 +16,9 @@ import (
 
 func hubClient(hubAddr string) (*http.Client, string) {
 	if hubAddr == "" {
+		hubAddr = os.Getenv("OHAGENTS_HUB")
+	}
+	if hubAddr == "" {
 		hubAddr = os.Getenv("KAGENTS_HUB")
 	}
 	if hubAddr == "" {
@@ -107,8 +110,8 @@ func cmdSkills(args []string) {
 	}
 }
 
-func cmdMCP(args []string) {
-	fs := flag.NewFlagSet("mcp", flag.ExitOnError)
+func cmdMCPList(args []string) {
+	fs := flag.NewFlagSet("mcp list", flag.ExitOnError)
 	hubAddr := fs.String("hub", "", "Hub address (defaults to $KAGENTS_HUB or http://127.0.0.1:9099)")
 	refresh := fs.Bool("refresh", false, "Force reload discovered MCP tools and servers")
 	_ = fs.Parse(args)

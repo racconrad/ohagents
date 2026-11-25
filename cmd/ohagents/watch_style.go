@@ -135,7 +135,7 @@ func (s *styleWriter) result(text string) {
 }
 
 func (s *styleWriter) failure(text string) {
-	s.printf("%s\n", lipgloss.NewStyle().Foreground(lipgloss.Color("#F87171")).Bold(true).Render("✗ Error: "+text))
+	s.printf("%s\n", lipgloss.NewStyle().Foreground(lipgloss.Color("#F87171")).Bold(true).Render(" Error: "+text))
 }
 
 func (s *styleWriter) note(symbol, text string) {

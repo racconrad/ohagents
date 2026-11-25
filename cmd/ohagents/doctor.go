@@ -53,19 +53,23 @@ func diagnose(cfg *config.Config, out io.Writer, check func(config.AgentConfig) 
 		}
 		fmt.Fprintf(out, "[ready] %s | provider: %s | model: %s\n", a.ID, a.App, a.Model)
 	}
-	if cfg.Prerequisites.Enabled && len(cfg.Prerequisites.Tools) > 0 {
-		fmt.Fprintln(out, "\nPrerequisites:")
-		for _, tool := range cfg.Prerequisites.Tools {
+	if len(cfg.Rules.Tools) > 0 {
+		fmt.Fprintln(out, "\nConfigured Tool Rules:")
+		for _, tool := range cfg.Rules.Tools {
 			status := "ready"
 			if tool.Command != "" {
 				if _, err := exec.LookPath(tool.Command); err != nil {
 					status = "missing"
 					if tool.Required {
-						failures = append(failures, fmt.Errorf("required prerequisite %s missing: %s", tool.Name, err))
+						failures = append(failures, fmt.Errorf("required tool %s missing: %s", tool.Name, err))
 					}
 				}
 			}
-			fmt.Fprintf(out, "[%s] %s - %s\n", status, tool.Name, tool.Description)
+			desc := tool.Description
+			if desc == "" {
+				desc = tool.Rule
+			}
+			fmt.Fprintf(out, "[%s] %s - %s\n", status, tool.Name, desc)
 		}
 	}
 	return errors.Join(failures...)

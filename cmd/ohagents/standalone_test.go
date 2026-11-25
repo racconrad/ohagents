@@ -11,11 +11,11 @@ import (
 	"syscall"
 	"testing"
 
-	"gopkg.in/yaml.v3"
 	"github.com/racconrad/ohagents/internal/config"
+	"gopkg.in/yaml.v3"
 )
 
-func TestStartHubStandaloneDisablesPanes(t *testing.T) {
+func TestStartHubStartsAndRespondsStandalone(t *testing.T) {
 	if testing.Short() {
 		t.Skip("integration test starts an HTTP hub and checks provider CLIs")
 	}
@@ -32,7 +32,6 @@ func TestStartHubStandaloneDisablesPanes(t *testing.T) {
 	cfg := config.DefaultConfig()
 	cfg.Project.Root = t.TempDir()
 	cfg.Hub.Listen = addr
-	cfg.Kitty.Socket = filepath.Join(t.TempDir(), "kitty.sock")
 	data, err := yaml.Marshal(cfg)
 	if err != nil {
 		t.Fatal(err)
@@ -41,14 +40,11 @@ func TestStartHubStandaloneDisablesPanes(t *testing.T) {
 	if err := os.WriteFile(path, data, 0600); err != nil {
 		t.Fatal(err)
 	}
-	loaded, url, stop, err := startHub(path, true)
+	_, url, stop, err := startHub(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(stop)
-	if loaded.Kitty.Socket != "" {
-		t.Fatal("standalone hub retained Kitty socket")
-	}
 	req, err := http.NewRequestWithContext(context.Background(), http.MethodGet, url+"/status", nil)
 	if err != nil {
 		t.Fatal(err)
@@ -59,13 +55,12 @@ func TestStartHubStandaloneDisablesPanes(t *testing.T) {
 	}
 	defer resp.Body.Close()
 	var status struct {
-		TerminalMode   string `json:"terminal_mode"`
-		KittyConnected bool   `json:"kitty_connected"`
+		TerminalMode string `json:"terminal_mode"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&status); err != nil {
 		t.Fatal(err)
 	}
-	if resp.StatusCode != http.StatusOK || status.TerminalMode != "standalone" || status.KittyConnected {
+	if resp.StatusCode != http.StatusOK || status.TerminalMode != "standalone" {
 		t.Fatalf("unexpected status: %d %+v", resp.StatusCode, status)
 	}
 }

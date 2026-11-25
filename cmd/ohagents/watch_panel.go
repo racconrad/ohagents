@@ -72,7 +72,7 @@ func renderPanel(snapshot statusSnapshot, agentID string, width int, now time.Ti
 	shown := 0
 	for n := len(mine) - 1; n >= 0 && shown < panelRecent; n-- {
 		t := snapshot.Tasks[mine[n]]
-		mark := map[string]string{"completed": "✓", "failed": "✗", "canceled": "–"}[t.Status]
+		mark := map[string]string{"completed": "", "failed": "", "canceled": "–"}[t.Status]
 		if mark == "" {
 			mark = "…"
 		}
