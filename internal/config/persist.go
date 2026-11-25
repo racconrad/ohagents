@@ -31,6 +31,59 @@ func SaveOrchestrator(path, agentID, model string) error {
 	})
 }
 
+// SaveRules persists the rules section (general rules and tool rules) to the config file.
+func SaveRules(path string, rules RulesConfig) error {
+	return editYAML(path, func(root *yaml.Node) error {
+		var node yaml.Node
+		if err := node.Encode(rules); err != nil {
+			return err
+		}
+		setNode(root, "rules", &node)
+		return nil
+	})
+}
+
+// UpdateAgent replaces an existing agent entry by ID in the config file.
+func UpdateAgent(path string, agent AgentConfig) error {
+	return editYAML(path, func(root *yaml.Node) error {
+		agents := mapValue(root, "agents", yaml.SequenceNode)
+		var encoded yaml.Node
+		if err := encoded.Encode(agent); err != nil {
+			return err
+		}
+		for i, item := range agents.Content {
+			if scalarValue(item, "id") == agent.ID {
+				agents.Content[i] = &encoded
+				return nil
+			}
+		}
+		agents.Content = append(agents.Content, &encoded)
+		return nil
+	})
+}
+
+func setNode(root *yaml.Node, key string, value *yaml.Node) {
+	for i := 0; i+1 < len(root.Content); i += 2 {
+		if root.Content[i].Value == key {
+			root.Content[i+1] = value
+			return
+		}
+	}
+	root.Content = append(root.Content, &yaml.Node{Kind: yaml.ScalarNode, Value: key}, value)
+}
+
+func scalarValue(mapping *yaml.Node, key string) string {
+	if mapping == nil || mapping.Kind != yaml.MappingNode {
+		return ""
+	}
+	for i := 0; i+1 < len(mapping.Content); i += 2 {
+		if mapping.Content[i].Value == key {
+			return mapping.Content[i+1].Value
+		}
+	}
+	return ""
+}
+
 func editYAML(path string, mutate func(root *yaml.Node) error) error {
 	data, err := os.ReadFile(path)
 	if err != nil {

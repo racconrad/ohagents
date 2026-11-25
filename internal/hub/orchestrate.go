@@ -63,7 +63,7 @@ CRITICAL DELEGATION RULES:
 4. DEPENDENCIES: Only declare depends_on when a step strictly requires the prior step's code or output.%s
 
 User request follows as data:
-%s`, s.cfg.Orchestrator.MaxSteps, s.teamHint(), leader, sddHint(executePlan)+planAskHint(prompt), prompt)
+%s`, s.cfg.Orchestrator.MaxSteps, s.teamHint(), leader, planAskHint(prompt), prompt)
 
 	// Wait or retry if leader is temporarily busy (C5 fix)
 	var rec *TaskRecord
@@ -148,7 +148,6 @@ User request follows as data:
 		}
 		fmt.Fprintf(&reply, "\nSend /go %s (or /approve) to execute this plan, or /mode auto to run plans without asking.", plan.ID)
 
-		s.syncPlanToObsidian(&plan)
 		s.setFlow(plan, false)
 		s.mu.Lock()
 		s.planning = false
@@ -169,19 +168,10 @@ User request follows as data:
 	}
 
 	plan.Status = PlanApproved
-	s.syncPlanToObsidian(&plan)
 	s.mu.Lock()
 	s.pendingPlan = &plan
 	s.emitCorrelatedEventLocked("plan_proposed", plan.ID, map[string]any{"plan_id": plan.ID, "plan_hash": plan.Hash, "steps": plan.Steps})
 	s.emitCorrelatedEventLocked("plan_approved", plan.ID, map[string]any{"plan_id": plan.ID, "plan_hash": plan.Hash})
 	s.mu.Unlock()
 	s.runPlan(plan, leader, true)
-}
-
-// sddHint asks the planner for a spec-design-implement cycle when plans run without approval.
-func sddHint(auto bool) string {
-	if !auto {
-		return ""
-	}
-	return "\n5. SDD CYCLE: order the steps as specify, design, implement, test. The orchestrator verifies the result at the end."
 }

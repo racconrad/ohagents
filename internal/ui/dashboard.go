@@ -2,7 +2,6 @@ package ui
 
 import (
 	"errors"
-	"fmt"
 	"os"
 	"strings"
 	"time"
@@ -24,7 +23,7 @@ type DashboardModel struct {
 	chatHistory                                                                                 []hub.ChatMessage
 	activeLeaderID, activeLeaderModel                                                           string
 	totalTokens, maxTokens, reservedTokens, unverifiedTokens                                    int64
-	circuitTripped, kittyConnected, planning, pendingPlan, sidebarHidden, connected, usageKnown bool
+	circuitTripped, planning, pendingPlan, sidebarHidden, connected, usageKnown bool
 	err, connectionErr                                                                          error
 	width, height, frame                                                                        int
 	textInput                                                                                   textarea.Model
@@ -91,7 +90,6 @@ type statusResponseMsg struct {
 	UnverifiedTokens  int64              `json:"unverified_tokens"`
 	UsageKnown        bool               `json:"usage_known"`
 	CircuitTripped    bool               `json:"circuit_tripped"`
-	KittyConnected    bool               `json:"kitty_connected"`
 	Planning          bool               `json:"planning"`
 	PendingPlan       bool               `json:"pending_plan"`
 	Queue             []hub.QueuedTask   `json:"queue"`
@@ -175,7 +173,7 @@ func (m DashboardModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.activeLeaderID, m.activeLeaderModel = msg.ActiveLeaderID, msg.ActiveLeaderModel
 		m.totalTokens, m.maxTokens, m.reservedTokens = msg.TotalTokens, msg.MaxTokens, msg.ReservedTokens
 		m.unverifiedTokens, m.usageKnown = msg.UnverifiedTokens, msg.UsageKnown
-		m.circuitTripped, m.kittyConnected, m.planning, m.pendingPlan = msg.CircuitTripped, msg.KittyConnected, msg.Planning, msg.PendingPlan
+		m.circuitTripped, m.planning, m.pendingPlan = msg.CircuitTripped, msg.Planning, msg.PendingPlan
 		m.projectRoot, m.providerUsage, m.queue = msg.ProjectRoot, msg.ProviderUsage, msg.Queue
 		if msg.PlanStartedAt != "" && msg.PlanStartedAt != "0001-01-01T00:00:00Z" {
 			if t, err := time.Parse(time.RFC3339, msg.PlanStartedAt); err == nil {
@@ -261,24 +259,6 @@ func (m DashboardModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.picker = mcpPicker(msg, "")
 	case copiedMsg:
 		m.notice = "Copied " + msg.what
-	case obsidianSyncMsg:
-		m.err = nil
-		summary := strings.TrimSpace(msg.Output)
-		if idx := strings.Index(summary, "\n"); idx != -1 {
-			summary = summary[:idx]
-		}
-		if summary == "" {
-			summary = "Vault notes and tasks synchronized"
-		}
-		if len(msg.Tasks) > 0 {
-			m.notice = fmt.Sprintf("Obsidian synced (%d tasks): %s", len(msg.Tasks), summary)
-		} else {
-			m.notice = fmt.Sprintf("Obsidian synced: %s", summary)
-		}
-		if !m.fetching {
-			m.fetching = true
-			cmds = append(cmds, m.pollStatus())
-		}
 	case worktreeDiffMsg:
 		m.err = nil
 		if m.worktreeDiffs == nil {

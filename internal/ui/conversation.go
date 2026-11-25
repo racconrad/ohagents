@@ -154,8 +154,7 @@ func renderVisible(messages []hub.ChatMessage, width int, root string, selected 
 		}
 	}
 	if builder.Len() == 0 {
-		return heading.Render("● kagents (OpenCode / Claude Code Mode)") + "\n\n" +
-			muted.Render(" ❯ Ask or discuss architecture with the Lead Orchestrator\n ❯ Delegate subtasks with @<agent> #<skill> (e.g. @scout #codegraph, @scribe #archify)\n ❯ Type / for commands (/help, /clear, /skills, /flow, /tokens)")
+		return welcome(width)
 	}
 	return builder.String()
 }

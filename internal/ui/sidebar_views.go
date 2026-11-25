@@ -46,11 +46,11 @@ func (m DashboardModel) flowLines(width int) []string {
 		glyph := "·"
 		switch step.Status {
 		case "done", "completed":
-			glyph = "✓"
+			glyph = ""
 		case "running":
 			glyph = m.spinner()
 		case "failed":
-			glyph = "✗"
+			glyph = ""
 		case "retry":
 			glyph = "󰑓"
 		case "blocked":
@@ -256,17 +256,17 @@ func (m DashboardModel) subChatLines(width int) []string {
 			if i >= 4 {
 				break
 			}
-			stIcon := "✓"
+			stIcon := ""
 			stColor := muted
 			switch t.Status {
 			case "running", "dispatched":
 				stIcon = m.spinner()
 				stColor = active
 			case "failed":
-				stIcon = "✗"
+				stIcon = ""
 				stColor = danger
 			case "completed":
-				stIcon = "✓"
+				stIcon = ""
 				stColor = active
 			}
 			tLine := fmt.Sprintf("%s [%s] %s (%s)", stColor.Render(stIcon), t.ID, ansi.Truncate(t.Task, max(10, width-20), "…"), t.Duration)
@@ -277,7 +277,7 @@ func (m DashboardModel) subChatLines(width int) []string {
 			}
 			if t.Error != "" {
 				errSnippet := ansi.Truncate(t.Error, max(10, width-6), "…")
-				lines = append(lines, danger.Render("  ↳ ✗ "+errSnippet))
+				lines = append(lines, danger.Render("  ↳  "+errSnippet))
 			}
 		}
 	}

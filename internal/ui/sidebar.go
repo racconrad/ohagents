@@ -192,6 +192,9 @@ func (m DashboardModel) agentRow(agent *hub.AgentState, width int) []string {
 		return []string{selected.Render(padLine(label, width)), selected.Render(padLine(summary, width))}
 	}
 	switch {
+	case agent.Status == "LIMITED" || agent.Status == "NEEDS_HUMAN":
+		glyph, text := unavailable(agent)
+		label = marker + name + " " + agentGlyph(agent) + "  " + warning.Render(glyph+" "+text)
 	case agent.Status == "ERROR":
 		label = marker + name + " " + agentGlyph(agent) + "  " + danger.Render("󰅚 error")
 	case busy:

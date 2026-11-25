@@ -67,8 +67,11 @@ func (m DashboardModel) indicatorRow(agent *hub.AgentState, width int) []string 
 	switch {
 	case agent.Attached:
 		state = active.Render("◆ own CLI")
+	case agent.Status == "LIMITED" || agent.Status == "NEEDS_HUMAN":
+		glyph, label := unavailable(agent)
+		state = warning.Render(glyph + " " + label)
 	case agent.Status == "ERROR":
-		state = danger.Render("✗ error")
+		state = danger.Render(" error")
 	case m.connected && (agent.Status == "WORKING" || agent.Status == "PLANNING"):
 		state = warning.Render(m.spinner() + " working")
 	case agent.Connection == "unavailable":

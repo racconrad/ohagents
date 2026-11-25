@@ -25,8 +25,11 @@ func (m DashboardModel) compactAgentsPanel(layout dashboardLayout, width int) st
 			switch {
 			case agent.Attached:
 				state = active.Render("◆")
+			case agent.Status == "LIMITED" || agent.Status == "NEEDS_HUMAN":
+				glyph, _ := unavailable(agent)
+				state = warning.Render(glyph)
 			case agent.Status == "ERROR":
-				state = danger.Render("✗")
+				state = danger.Render("")
 			case m.connected && (agent.Status == "WORKING" || agent.Status == "PLANNING"):
 				state = warning.Render(m.spinner())
 			}
@@ -39,7 +42,7 @@ func (m DashboardModel) compactAgentsPanel(layout dashboardLayout, width int) st
 	case viewTasks:
 		tasks := m.sortedTasks()
 		for i := m.listStart; i < end; i++ {
-			glyph := map[string]string{"completed": "✓", "failed": "✗", "canceled": "-"}[tasks[i].Status]
+			glyph := map[string]string{"completed": "", "failed": "", "canceled": "-"}[tasks[i].Status]
 			if isLive(tasks[i]) {
 				glyph = m.spinner()
 			}

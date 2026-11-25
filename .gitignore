@@ -14,3 +14,4 @@
 # Sockets and local runtime
 *.sock
 .atl/
+.engram/

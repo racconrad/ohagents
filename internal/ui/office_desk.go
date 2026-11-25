@@ -15,8 +15,11 @@ func (m DashboardModel) deskState(agent *hub.AgentState) (string, lipgloss.Style
 	switch {
 	case agent.Attached:
 		return "◆ attached", active
+	case agent.Status == "LIMITED" || agent.Status == "NEEDS_HUMAN":
+		glyph, label := unavailable(agent)
+		return glyph + " " + label, warning
 	case agent.Status == "ERROR":
-		return "✗ error", danger
+		return " error", danger
 	case busy && agent.Attention:
 		return "! attention", warning.Bold(true)
 	case agent.Status == "PLANNING":
@@ -97,6 +100,9 @@ func (m DashboardModel) deskActivity(agent *hub.AgentState, task *hub.TaskRecord
 	switch {
 	case agent.Attached:
 		return "A person is using this agent's own CLI", active
+	case agent.Status == "LIMITED" || agent.Status == "NEEDS_HUMAN":
+		_, label := unavailable(agent)
+		return "Skipped by routing (" + label + "): " + oneLine(agent.Unavailable), warning
 	case agent.Status == "ERROR":
 		if task != nil && task.Error != "" {
 			return "Failed: " + oneLine(task.Error), danger

@@ -17,9 +17,9 @@ func (m DashboardModel) agentDetails() string {
 	var lines []string
 
 	// Section 1: Profile & Identity
-	lines = append(lines, heading.Render("▸ 🏷️ Agent Profile: "+agentGlyph(agent)+" "+safeText(agent.Title)))
+	lines = append(lines, heading.Render("▸  Agent Profile: "+agentGlyph(agent)+" "+safeText(agent.Title)))
 	if agent.ID == m.activeLeaderID {
-		lines = append(lines, active.Render("  ★ Main orchestrator"))
+		lines = append(lines, active.Render("   Main orchestrator"))
 	}
 	if agent.Kind != "" || agent.Priority > 0 {
 		lines = append(lines, fmt.Sprintf("  Type: %s │ Order: %d │ Role: %s", safeText(agent.Kind), agent.Priority, safeText(agent.Role)))
@@ -37,14 +37,22 @@ func (m DashboardModel) agentDetails() string {
 
 	// Section 2: Live Activity & State
 	stateStr := safeText(agent.Status)
-	if agent.Status == "ERROR" {
+	if glyph, label := unavailable(agent); glyph != "" {
+		stateStr = warning.Render(glyph + " " + label)
+		if agent.Unavailable != "" {
+			stateStr += muted.Render(" · " + safeText(agent.Unavailable))
+		}
+		if agent.Status == "NEEDS_HUMAN" {
+			stateStr += muted.Render(" · /reactivate " + safeText(agent.ID) + " when fixed")
+		}
+	} else if agent.Status == "ERROR" {
 		stateStr = danger.Render("󰅚 ERROR (unusable until reset)")
 	} else if agent.Status == "WORKING" || agent.Status == "PLANNING" {
 		stateStr = warning.Render("󰑮 " + safeText(agent.Status))
 	} else {
 		stateStr = "󰄬 " + safeText(agent.Status)
 	}
-	lines = append(lines, heading.Render("▸ ⚡ Live Activity & State"))
+	lines = append(lines, heading.Render("▸  Live Activity & State"))
 	lines = append(lines, "  State: "+stateStr+" │ Connection: "+connectionLabel(agent.Connection))
 	process := safeText(agent.ProcessState)
 	if process == "" {
@@ -70,7 +78,7 @@ func (m DashboardModel) agentDetails() string {
 	lines = append(lines, "")
 
 	// Section 3: Token Budget & Resources
-	lines = append(lines, heading.Render("▸ 📊 Token Budget & Resources"))
+	lines = append(lines, heading.Render("▸  Token Budget & Resources"))
 	limit := "unlimited"
 	if agent.TokenLimit > 0 {
 		limit = fmt.Sprint(agent.TokenLimit)
@@ -141,7 +149,7 @@ func (m DashboardModel) taskDetails() []string {
 	}
 
 	var lines []string
-	lines = append(lines, heading.Render("▸ 📋 Task Details: "+safeText(task.ID)))
+	lines = append(lines, heading.Render("▸  Task Details: "+safeText(task.ID)))
 	statusGlyph := map[string]string{"completed": "󰄬", "failed": "󰅚", "canceled": "󰜺"}[task.Status]
 	if isLive(*task) {
 		statusGlyph = m.spinner()
@@ -155,11 +163,11 @@ func (m DashboardModel) taskDetails() []string {
 	}
 	lines = append(lines, "")
 
-	lines = append(lines, heading.Render("▸ 🎯 Instructions"))
+	lines = append(lines, heading.Render("▸  Instructions"))
 	lines = append(lines, "  "+clip(safeText(task.Task), 400))
 	lines = append(lines, "")
 
-	lines = append(lines, heading.Render("▸ 📤 Output & Diagnostics"))
+	lines = append(lines, heading.Render("▸  Output & Diagnostics"))
 	output := task.LiveOutput
 	if task.Output != "" {
 		output = task.Output
@@ -195,11 +203,11 @@ func (m DashboardModel) flowDetails() []string {
 	statusBadge := step.Status
 	switch step.Status {
 	case "done", "completed":
-		statusBadge = active.Render("✓ " + step.Status)
+		statusBadge = active.Render(" " + step.Status)
 	case "running":
 		statusBadge = warning.Render(m.spinner() + " running")
 	case "failed", "blocked":
-		statusBadge = danger.Render("✗ " + step.Status)
+		statusBadge = danger.Render(" " + step.Status)
 	}
 	agent := step.Agent
 	if agent == "" {
@@ -212,7 +220,7 @@ func (m DashboardModel) flowDetails() []string {
 	}
 	lines = append(lines, "")
 
-	lines = append(lines, heading.Render("▸ 📝 Phase Instructions"))
+	lines = append(lines, heading.Render("▸  Phase Instructions"))
 	lines = append(lines, "  "+clip(safeText(step.Task), 400))
 	lines = append(lines, "")
 

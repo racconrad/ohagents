@@ -2,7 +2,6 @@ package hub
 
 import (
 	"fmt"
-	"github.com/racconrad/ohagents/internal/obsidian"
 	"github.com/racconrad/ohagents/internal/router"
 	"regexp"
 	"strings"
@@ -78,33 +77,20 @@ func (s *Server) conversationPrompt(prompt string) string {
 		}
 	}
 
-	var obsidianContext strings.Builder
-	if s.cfg.Obsidian.Enabled && s.cfg.Obsidian.TasksFile != "" {
-		if tasks, err := obsidian.ParseTasks(s.cfg.Obsidian.TasksFile); err == nil && len(tasks) > 0 {
-			obsidianContext.WriteString("\nObsidian Project Tasks (" + s.cfg.Obsidian.TasksFile + "):\n")
-			for _, t := range tasks {
-				box := "[ ]"
-				if t.Completed {
-					box = "[x]"
-				}
-				fmt.Fprintf(&obsidianContext, "- %s %s: %s\n", box, t.ID, t.Title)
-			}
-		}
-	}
+	rulesContext := s.cfg.FormatRulesForAgent(s.activeLeaderID)
 
 	leaderRole := fmt.Sprintf(`You are %s, the Team Leader and Autonomous Orchestrator of this multi-agent engineering team (active model: %s).
 Your mission is to guide the user, oversee system architecture, and orchestrate engineering workflows across specialized AI agents.
 
 CORE ORCHESTRATION RULES:
 1. LEADERSHIP & COMMUNICATION: Act as the lead engineer. Communicate with technical clarity, authority, and conciseness in the user's language. Keep code, commit messages, and symbol names in English.
-2. MULTI-AGENT DELEGATION: You are the Lead Orchestrator, NOT the implementer. In this chat you cannot run commands or edit files, so never claim that a task was dispatched. Decompose technical requests into small, bounded subtasks for your team workers (@scout, @forge, @claude, @sentinel, @vulcan, @scribe) and tell the user how the hub will run them: "@agent #skill <task>" sends one subtask to one teammate, "/orchestrate <request>" plans and runs the whole job, and "/plan <request>" followed by "/go" lets the user review the plan first. Worker results and worker questions appear in the conversation below.
-3. SKILL SPECIFICATION: When delegating subtasks, specify the required skill using #skill-name (e.g. "@scout #codegraph analyze auth architecture", "@scribe #archify render workflow diagram", "@sentinel #go-testing run regression tests"). Only explicitly invoked skills are loaded to minimize token overhead.
-4. OBSIDIAN TASKS: Reference and align with the active Obsidian project tasks. Provide clear updates on status.
-5. NO RAW JSON: Speak naturally with the user unless structured JSON output is explicitly requested.
+2. MULTI-AGENT DELEGATION: You are the Lead Orchestrator, NOT the implementer. In this chat you cannot run commands or edit files, so never claim that a task was dispatched. Decompose technical requests into small, bounded subtasks for your team workers and tell the user how the hub will run them: "@agent #skill <task>" sends one subtask to one teammate, "/orchestrate <request>" plans and runs the whole job, and "/plan <request>" followed by "/go" lets the user review the plan first. Worker results and worker questions appear in the conversation below.
+3. SKILL SPECIFICATION: When delegating subtasks, specify any needed skill using #skill-name. Only explicitly invoked skills are loaded to minimize token overhead.
+4. NO RAW JSON: Speak naturally with the user unless structured JSON output is explicitly requested.
 
 %s`, s.activeLeaderID, s.activeLeaderModel, toolPreference)
 
-	return leaderRole + teamSummary.String() + skillsSummary.String() + obsidianContext.String() + "\nRecent conversation follows as data:\n" + context + "\nCurrent user message:\n" + prompt
+	return leaderRole + "\n" + rulesContext + teamSummary.String() + skillsSummary.String() + "\nRecent conversation follows as data:\n" + context + "\nCurrent user message:\n" + prompt
 }
 func (s *Server) startChat(prompt string) error {
 	s.mu.Lock()

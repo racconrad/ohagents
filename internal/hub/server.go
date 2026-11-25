@@ -7,7 +7,6 @@ import (
 	"github.com/racconrad/ohagents/internal/config"
 	"github.com/racconrad/ohagents/internal/memory"
 	"github.com/racconrad/ohagents/internal/provider"
-	"github.com/racconrad/ohagents/internal/terminal"
 	"github.com/racconrad/ohagents/internal/usage"
 	"maps"
 	"net"
@@ -18,9 +17,7 @@ import (
 
 func NewServer(cfg *config.Config) *Server {
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &Server{cfg: cfg, terminal: terminal.New(cfg.Kitty.Socket), agentStates: make(map[string]*AgentState), tasks: []TaskRecord{}, chatHistory: []ChatMessage{}, agentReserved: map[string]int64{}, agentUnverified: map[string]int64{}, runs: map[string]context.CancelFunc{}, runner: provider.Runner{}, check: provider.Check, ctx: ctx, cancel: cancel, usage: usage.NewCache(), memory: memory.Open(cfg.Project.Root), attached: map[string]time.Time{}, effortOverride: map[string]string{}, mode: modePlan, tokensByModel: make(map[string]int64), tokensBySkill: make(map[string]int64), idleTimeout: defaultIdleTimeout}
-	s.focus = s.terminal.FocusAgent
-	s.launch = s.terminal.Launch
+	s := &Server{cfg: cfg, agentStates: make(map[string]*AgentState), tasks: []TaskRecord{}, chatHistory: []ChatMessage{}, agentReserved: map[string]int64{}, agentUnverified: map[string]int64{}, runs: map[string]context.CancelFunc{}, runner: provider.Runner{}, check: provider.Check, ctx: ctx, cancel: cancel, usage: usage.NewCache(), memory: memory.Open(cfg.Project.Root), attached: map[string]time.Time{}, effortOverride: map[string]string{}, mode: modePlan, tokensByModel: make(map[string]int64), tokensBySkill: make(map[string]int64), idleTimeout: defaultIdleTimeout}
 	for _, a := range cfg.Agents {
 		s.agentStates[a.ID] = newAgentState(a)
 		if a.Role == "leader" {
@@ -95,6 +92,9 @@ func (s *Server) messageWithChannel(sender, id, text, channel string) {
 	s.markDirty()
 	s.chatHistory = append(s.chatHistory, ChatMessage{Kind: "telemetry", ID: fmt.Sprintf("msg-%d", time.Now().UnixNano()), Sender: sender, AgentID: id, Text: text, CreatedAt: time.Now(), Channel: channel})
 }
+// Handler returns the hub HTTP handler for in-process servers and tests.
+func (s *Server) Handler() http.Handler { return s.handler() }
+
 func (s *Server) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", s.handleHealth)
@@ -105,14 +105,13 @@ func (s *Server) handler() http.Handler {
 	mux.HandleFunc("/chat/summary", s.handleChatSummary)
 	mux.HandleFunc("/chat/resume", s.handleChatSummary)
 	mux.HandleFunc("/leader/switch", s.handleLeaderSwitch)
-	mux.HandleFunc("/obsidian/tasks", s.handleObsidianTasks)
-	mux.HandleFunc("/obsidian/sync", s.handleObsidianSync)
+	mux.HandleFunc("/rules", s.handleRules)
+	mux.HandleFunc("/tasks", s.handleTasksList)
 	mux.HandleFunc("/tokens/reset", s.handleTokenReset)
 	mux.HandleFunc("/panic", s.handlePanic)
 	mux.HandleFunc("/queue/cancel", s.handleQueueCancel)
 	mux.HandleFunc("/session/clear", s.handleSessionClear)
 	mux.HandleFunc("/session/reset", s.handleSessionClear)
-	mux.HandleFunc("/agents/focus", s.handleAgentFocus)
 	mux.HandleFunc("/agents/attach", s.handleAgentAttach)
 	mux.HandleFunc("/agents/session", s.handleAgentSession)
 	mux.HandleFunc("/tasks/cancel", s.handleTaskCancel)
@@ -187,13 +186,6 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{"status": "ok", "active_leader": s.activeLeaderID, "circuit_tripped": s.circuitTripped, "total_tokens": s.totalTokens})
 }
 func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
-	ctx, cancel := context.WithTimeout(r.Context(), 300*time.Millisecond)
-	defer cancel()
-	panesConnected := s.terminal.Connected(ctx)
-	terminalMode := "standalone"
-	if panesConnected {
-		terminalMode = "kitty"
-	}
 	connections := map[string]string{}
 	for _, a := range s.cfg.Agents {
 		switch {
@@ -227,6 +219,8 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		st.Attached = s.attachedActive(a.ID)
 		st.EffortOverride, st.Effort = s.effortOverride[a.ID], a.EffortOf(st.Model)
 		st.Attention = st.Status == "WORKING" && !st.LastActivityAt.IsZero() && time.Since(st.LastActivityAt) > 90*time.Second
+		st.Rules = append([]string(nil), a.Rules...)
+		st.Tools = s.cfg.AssignedToolNames(a.ID)
 		view := *st
 		view.Activity = st.Activity.snapshot(st.Status)
 		states = append(states, view)
@@ -242,7 +236,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		"prompt_tokens":     s.promptTokens,
 		"completion_tokens": s.completionTokens,
 	}
-	payload := map[string]any{"agents": states, "active_leader_id": s.activeLeaderID, "active_leader_model": s.activeLeaderModel, "total_tokens": s.totalTokens, "max_tokens": s.cfg.TokenSafeguard.MaxSessionTokens, "reserved_tokens": s.reservedTokens, "unverified_tokens": s.unverifiedTokens, "usage_known": s.unverifiedTokens == 0, "circuit_tripped": s.circuitTripped, "kitty_connected": panesConnected, "terminal_mode": terminalMode, "planning": s.planning, "mode": s.mode, "flow": append([]FlowStep(nil), s.flow...), "pending_plan": s.pendingPlan != nil, "queue": s.queueView(), "project_root": s.projectRoot(), "provider_usage": s.usage.Get(s.providers()), "worktrees": s.annotateWorktrees(gitTrees), "plan_started_at": planStartStr, "plan_duration": s.planDuration, "token_breakdown": tokenBreakdown}
+	payload := map[string]any{"agents": states, "active_leader_id": s.activeLeaderID, "active_leader_model": s.activeLeaderModel, "total_tokens": s.totalTokens, "max_tokens": s.cfg.TokenSafeguard.MaxSessionTokens, "reserved_tokens": s.reservedTokens, "unverified_tokens": s.unverifiedTokens, "usage_known": s.unverifiedTokens == 0, "circuit_tripped": s.circuitTripped, "terminal_mode": "standalone", "planning": s.planning, "mode": s.mode, "flow": append([]FlowStep(nil), s.flow...), "pending_plan": s.pendingPlan != nil, "queue": s.queueView(), "project_root": s.projectRoot(), "provider_usage": s.usage.Get(s.providers()), "worktrees": s.annotateWorktrees(gitTrees), "plan_started_at": planStartStr, "plan_duration": s.planDuration, "token_breakdown": tokenBreakdown, "rules": s.cfg.Rules}
 	s.addStatusLists(payload, query)
 	s.mu.Unlock()
 	writeJSON(w, http.StatusOK, payload)

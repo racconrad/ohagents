@@ -38,10 +38,14 @@ func sortByPriority(states []AgentState) {
 }
 
 type AgentConfigureRequest struct {
-	AgentID    string `json:"agent_id"`
-	Model      string `json:"model,omitempty"`
-	TokenLimit int64  `json:"token_limit,omitempty"`
-	Effort     string `json:"effort,omitempty"` // "auto" clears the override
+	AgentID    string    `json:"agent_id"`
+	Model      string    `json:"model,omitempty"`
+	TokenLimit int64     `json:"token_limit,omitempty"`
+	Effort     string    `json:"effort,omitempty"` // "auto" clears the override
+	Enabled    *bool     `json:"enabled,omitempty"`
+	BasePrompt *string   `json:"base_prompt,omitempty"`
+	Rules      *[]string `json:"rules,omitempty"`
+	Tools      *[]string `json:"tools,omitempty"`
 }
 
 func (s *Server) handleAgentConfigure(w http.ResponseWriter, r *http.Request) {
@@ -54,13 +58,15 @@ func (s *Server) handleAgentConfigure(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	st, ok := s.agentStates[req.AgentID]
+	id := s.resolveAgentID(req.AgentID)
+	st, ok := s.agentStates[id]
 	if !ok {
 		http.Error(w, "agent not found", http.StatusNotFound)
 		return
 	}
+	persisted := false
 	for i := range s.cfg.Agents {
-		if s.cfg.Agents[i].ID == req.AgentID {
+		if s.cfg.Agents[i].ID == id {
 			if req.Model != "" {
 				s.cfg.Agents[i].Model = req.Model
 				st.Model = req.Model
@@ -74,27 +80,51 @@ func (s *Server) handleAgentConfigure(w http.ResponseWriter, r *http.Request) {
 				if !found {
 					st.AvailableModels = append(st.AvailableModels, req.Model)
 				}
+				persisted = true
 			}
 			if req.Effort == "auto" {
-				delete(s.effortOverride, req.AgentID)
+				delete(s.effortOverride, id)
 			} else if req.Effort != "" {
 				if !config.ValidEffort(req.Effort) {
 					http.Error(w, "invalid effort", http.StatusBadRequest)
 					return
 				}
-				s.effortOverride[req.AgentID] = req.Effort
+				s.effortOverride[id] = req.Effort
 			}
 			if req.TokenLimit > 0 {
 				s.cfg.Agents[i].TokenLimit = req.TokenLimit
 				st.TokenLimit = req.TokenLimit
+				persisted = true
+			}
+			if req.Enabled != nil {
+				v := *req.Enabled
+				s.cfg.Agents[i].Enabled = &v
+				persisted = true
+			}
+			if req.BasePrompt != nil {
+				s.cfg.Agents[i].BasePrompt = strings.TrimSpace(*req.BasePrompt)
+				persisted = true
+			}
+			if req.Rules != nil {
+				s.cfg.Agents[i].Rules = append([]string(nil), (*req.Rules)...)
+				st.Rules = append([]string(nil), s.cfg.Agents[i].Rules...)
+				persisted = true
+			}
+			if req.Tools != nil {
+				s.cfg.Agents[i].Tools = append([]string(nil), (*req.Tools)...)
+				st.Tools = s.cfg.AssignedToolNames(id)
+				persisted = true
 			}
 			if st.Status == "ERROR" {
 				st.Status = "IDLE"
 			}
+			if persisted && s.cfg.Source != "" {
+				_ = config.UpdateAgent(s.cfg.Source, s.cfg.Agents[i])
+			}
 			break
 		}
 	}
-	s.message("system", req.AgentID, fmt.Sprintf("Agent %s updated (model: %s, effort: %s)", req.AgentID, st.Model, effortText(s.effortOverride[req.AgentID])))
+	s.message("system", id, fmt.Sprintf("Agent %s updated (model: %s, effort: %s)", id, st.Model, effortText(s.effortOverride[id])))
 	writeJSON(w, http.StatusOK, st)
 }
 
@@ -103,14 +133,18 @@ type AgentAddRequest struct {
 	Name         string   `json:"name,omitempty"`
 	Title        string   `json:"title,omitempty"`
 	App          string   `json:"app"`
+	Command      string   `json:"command,omitempty"`
 	Role         string   `json:"role,omitempty"`
 	Kind         string   `json:"kind,omitempty"`
 	Priority     int      `json:"priority,omitempty"`
 	Icon         string   `json:"icon,omitempty"`
 	Summary      string   `json:"summary,omitempty"`
 	Profile      string   `json:"profile,omitempty"`
+	BasePrompt   string   `json:"base_prompt,omitempty"`
 	Instructions string   `json:"instructions,omitempty"`
 	Tasks        []string `json:"tasks,omitempty"`
+	Rules        []string `json:"rules,omitempty"`
+	Tools        []string `json:"tools,omitempty"`
 	Model        string   `json:"model,omitempty"`
 	TokenLimit   int64    `json:"token_limit,omitempty"`
 }
@@ -128,8 +162,16 @@ func (s *Server) handleAgentAdd(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	drv, err := provider.GetDriver(req.App)
-	if err != nil || drv.DefaultCommand() == "" {
-		http.Error(w, "app must be a built-in provider (claude, codex, agy)", http.StatusBadRequest)
+	if err != nil {
+		http.Error(w, "app must be a supported provider (claude, codex, agy, acp, opencode, http)", http.StatusBadRequest)
+		return
+	}
+	cmd := strings.TrimSpace(req.Command)
+	if cmd == "" {
+		cmd = drv.DefaultCommand()
+	}
+	if cmd == "" && req.App != "http" {
+		http.Error(w, "app must be a built-in provider or specify a command", http.StatusBadRequest)
 		return
 	}
 	if req.Role == "" {
@@ -156,13 +198,17 @@ func (s *Server) handleAgentAdd(w http.ResponseWriter, r *http.Request) {
 		req.Model = "default"
 	}
 	agentCfg := config.AgentConfig{
-		ID: req.ID, Name: strings.TrimSpace(req.Name), Title: req.Title, Role: req.Role, App: req.App, Command: drv.DefaultCommand(), Model: req.Model,
+		ID: req.ID, Name: strings.TrimSpace(req.Name), Title: req.Title, Role: req.Role, App: req.App, Command: cmd, Model: req.Model,
 		TokenLimit: req.TokenLimit, Cwd: ".", Kind: strings.TrimSpace(req.Kind), Priority: req.Priority,
-		Icon: strings.TrimSpace(req.Icon), Summary: strings.TrimSpace(req.Summary), Tasks: req.Tasks, Profile: strings.TrimSpace(req.Profile), Instructions: strings.TrimSpace(req.Instructions),
+		Icon: strings.TrimSpace(req.Icon), Summary: strings.TrimSpace(req.Summary), Tasks: req.Tasks, Profile: strings.TrimSpace(req.Profile),
+		BasePrompt: strings.TrimSpace(req.BasePrompt), Instructions: strings.TrimSpace(req.Instructions),
+		Rules: req.Rules, Tools: req.Tools,
 		Env: map[string]string{"ROLE": req.Role, "AGENT_ID": req.ID},
 	}
 	s.cfg.Agents = append(s.cfg.Agents, agentCfg)
 	st := newAgentState(agentCfg)
+	st.Rules = append([]string(nil), agentCfg.Rules...)
+	st.Tools = s.cfg.AssignedToolNames(agentCfg.ID)
 	st.Connection = "cli_ready"
 	if err := s.check(agentCfg); err != nil {
 		st.Connection = "unavailable"
@@ -199,6 +245,7 @@ func (s *Server) reactivateAgentLocked(agentID string) error {
 		return fmt.Errorf("agent %q not found", agentID)
 	}
 	st.Status = "IDLE"
+	st.Unavailable, st.AvailableAt = "", time.Time{}
 	st.Attention = false
 	st.ActiveTask = ""
 	st.ActiveTaskID = ""

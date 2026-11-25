@@ -12,7 +12,6 @@ import (
 	"github.com/muesli/termenv"
 	"github.com/racconrad/ohagents/internal/config"
 	"github.com/racconrad/ohagents/internal/hub"
-	"github.com/racconrad/ohagents/internal/obsidian"
 )
 
 func press(m DashboardModel, msg tea.KeyMsg) (DashboardModel, tea.Cmd) {
@@ -444,54 +443,5 @@ func TestSkillsAndMCPCommandsOpenPalettes(t *testing.T) {
 	m = next.(DashboardModel)
 	if m.picker == nil || m.picker.kind != "complete-mcp" {
 		t.Fatalf("mcpMsg did not open mcp picker: %+v", m.picker)
-	}
-}
-
-func TestObsidianSyncCommandAndFeedback(t *testing.T) {
-	installActionTransport(t, func(r *http.Request) {})
-
-	// 1. /obsidian sync executes sync command and updates notice/state
-	m := operationalDashboard()
-	m.textInput.SetValue("/obsidian sync")
-	m, cmd := press(m, tea.KeyMsg{Type: tea.KeyEnter})
-	if cmd == nil {
-		t.Fatal("/obsidian sync did not produce a command")
-	}
-	if !strings.Contains(m.notice, "Synchronizing Obsidian") {
-		t.Errorf("expected synchronizing notice, got: %q", m.notice)
-	}
-
-	// 2. obsidianSyncMsg updates session notice with task count and output
-	syncMsg := obsidianSyncMsg{
-		Output: "synced kitty-agents -> Projects/Kitty Agents (documentos editables y tabla de memorias)",
-		Tasks:  []obsidian.TaskItem{{ID: "WP-01", Title: "Test task"}},
-	}
-	next, followCmd := m.Update(syncMsg)
-	m = next.(DashboardModel)
-	if !strings.Contains(m.notice, "Obsidian synced (1 tasks)") || !strings.Contains(m.notice, "synced kitty-agents") {
-		t.Errorf("unexpected notice after syncMsg: %q", m.notice)
-	}
-	if followCmd == nil {
-		t.Error("expected follow-up status refresh command after obsidian sync")
-	}
-
-	// 3. /obsidian tasks switches sidebar view
-	m.textInput.SetValue("/obsidian tasks")
-	m, _ = press(m, tea.KeyMsg{Type: tea.KeyEnter})
-	if m.sidebarView != viewTasks {
-		t.Errorf("expected viewTasks (%d), got %d", viewTasks, m.sidebarView)
-	}
-
-	// 4. Autocomplete suggests /obsidian
-	suggestions := commandSuggestions("/obs")
-	found := false
-	for _, s := range suggestions {
-		if s == "/obsidian" {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Errorf("expected /obsidian in command suggestions, got: %v", suggestions)
 	}
 }

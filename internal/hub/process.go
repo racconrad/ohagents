@@ -1,11 +1,9 @@
 package hub
 
 import (
-	"context"
 	"fmt"
 	"github.com/racconrad/ohagents/internal/provider"
 	"net/http"
-	"regexp"
 	"time"
 	"unicode/utf8"
 )
@@ -88,33 +86,4 @@ func (s *Server) handleTaskCancel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusAccepted, map[string]string{"status": "cancel_requested"})
-}
-func (s *Server) handleAgentFocus(w http.ResponseWriter, r *http.Request) {
-	if !post(w, r) {
-		return
-	}
-	var req struct {
-		AgentID string `json:"agent_id"`
-	}
-	if !decode(w, r, &req) {
-		return
-	}
-	s.mu.RLock()
-	a, ok := s.agent(req.AgentID)
-	s.mu.RUnlock()
-	if !ok || !a.IsEnabled() {
-		http.Error(w, "agent unavailable", http.StatusNotFound)
-		return
-	}
-	if !regexp.MustCompile(`^[a-zA-Z0-9_-]+$`).MatchString(a.ID) {
-		http.Error(w, "agent id cannot safely match a terminal pane", http.StatusBadRequest)
-		return
-	}
-	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
-	defer cancel()
-	if err := s.focus(ctx, a.ID); err != nil {
-		http.Error(w, fmt.Sprintf("Monitor pane unavailable; run `kagents watch --agent %s --hub %s` in a terminal, or use `kagents panels` for Kitty panes.", a.ID, s.hubURL()), http.StatusServiceUnavailable)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]string{"focused_agent": req.AgentID})
 }

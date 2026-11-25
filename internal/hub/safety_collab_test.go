@@ -163,11 +163,10 @@ func TestTaskPromptIncludesAgentBasePrompt(t *testing.T) {
 	}
 }
 
-func TestConfigurablePrerequisitesDetection(t *testing.T) {
+func TestConfigurableToolRulesDetection(t *testing.T) {
 	cfg := config.DefaultConfig()
-	cfg.Prerequisites = config.PrerequisitesConfig{
-		Enabled: true,
-		Tools: []config.PrerequisiteTool{
+	cfg.Rules = config.RulesConfig{
+		Tools: []config.ToolRule{
 			{Name: "git", Command: "git", Description: "Git version control"},
 			{Name: "nonexistent-tool-xyz", Command: "nonexistent-tool-xyz", Description: "Tool that does not exist"},
 		},

@@ -86,6 +86,13 @@ func (c *Config) Validate() error {
 			return fmt.Errorf("integration needs keywords and an existing agent, got agent %q", in.Agent)
 		}
 	}
+	seenTools := map[string]bool{}
+	for _, t := range c.Rules.Tools {
+		if t.Name == "" || seenTools[t.Name] {
+			return fmt.Errorf("missing or duplicate tool rule name: %q", t.Name)
+		}
+		seenTools[t.Name] = true
+	}
 	if c.Orchestrator.Enabled {
 		if principal == nil || !principal.IsEnabled() || principal.Role == "monitor" {
 			return fmt.Errorf("orchestrator agent must exist and be enabled")

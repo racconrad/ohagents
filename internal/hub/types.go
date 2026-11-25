@@ -6,7 +6,6 @@ import (
 	"github.com/racconrad/ohagents/internal/memory"
 	"github.com/racconrad/ohagents/internal/provider"
 	"github.com/racconrad/ohagents/internal/router"
-	"github.com/racconrad/ohagents/internal/terminal"
 	"github.com/racconrad/ohagents/internal/usage"
 	"net/http"
 	"sync"
@@ -47,6 +46,10 @@ type AgentState struct {
 	Tasks            []string             `json:"tasks,omitempty"`
 	Catalog          []config.ModelConfig `json:"catalog,omitempty"`
 	Activity         Activity             `json:"activity"`
+	Unavailable      string               `json:"unavailable,omitempty"`  // why a LIMITED or NEEDS_HUMAN agent is skipped
+	AvailableAt      time.Time            `json:"available_at,omitempty"` // when a LIMITED agent is tried again
+	Rules            []string             `json:"rules,omitempty"`
+	Tools            []string             `json:"tools,omitempty"`
 }
 type TaskRecord struct {
 	ID             string            `json:"id"`
@@ -104,6 +107,7 @@ type DelegateRequest struct {
 	Task              string            `json:"task"`
 	Complexity        router.Complexity `json:"complexity,omitempty"`
 	Model             string            `json:"model,omitempty"`
+	Cwd               string            `json:"cwd,omitempty"`
 	Skills            []string          `json:"skills,omitempty"`
 	Raw               bool              `json:"raw"`
 	planOnly          bool
@@ -113,13 +117,12 @@ type DelegateRequest struct {
 	routingTask       string
 	role              string // agent kind a plan step asks for; best effort
 	full              bool   // load the provider's skills and MCP for this task
+	avoid             string // agent that just failed this task
+	attempt           int    // failovers already made for this task
 }
 type LeaderSwitchRequest struct {
 	LeaderID string `json:"leader_id"`
 	Model    string `json:"model,omitempty"`
-}
-type ObsidianSyncRequest struct {
-	Project string `json:"project,omitempty"`
 }
 type ChatRequest struct {
 	Message string `json:"message"`
@@ -129,7 +132,6 @@ type taskRunner interface {
 }
 type Server struct {
 	cfg                                           *config.Config
-	terminal                                      terminal.Backend
 	mu                                            sync.RWMutex
 	tasks                                         []TaskRecord
 	chatHistory                                   []ChatMessage
@@ -145,8 +147,6 @@ type Server struct {
 	cancel                                        context.CancelFunc
 	wg                                            sync.WaitGroup
 	runs                                          map[string]context.CancelFunc
-	focus                                         func(context.Context, string) error
-	launch                                        func(ctx context.Context, title, cwd string, argv []string) error
 	usage                                         *usage.Cache
 	memory                                        *memory.Store
 	effortOverride                                map[string]string

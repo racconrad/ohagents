@@ -35,6 +35,8 @@ type AgentConfig struct {
 	BasePrompt         string            `yaml:"base_prompt,omitempty" json:"base_prompt,omitempty"`                   // agent-specific base persona or system instructions
 	Prompt             string            `yaml:"prompt,omitempty" json:"prompt,omitempty"`                             // alias for base_prompt
 	Tasks              []string          `yaml:"tasks,omitempty" json:"tasks,omitempty"`                               // what this agent is for
+	Rules              []string          `yaml:"rules,omitempty" json:"rules,omitempty"`                               // agent-specific behavioral rules
+	Tools              []string          `yaml:"tools,omitempty" json:"tools,omitempty"`                               // named tool rules explicitly assigned to this agent
 }
 
 type ModelRoutingConfig struct {
@@ -50,31 +52,23 @@ type TokenSafeguardConfig struct {
 	WarnThresholdPct int   `yaml:"warn_threshold_pct" json:"warn_threshold_pct"` // e.g. 80%
 }
 
-type PrerequisiteTool struct {
-	Name        string `yaml:"name" json:"name"`
-	Command     string `yaml:"command,omitempty" json:"command,omitempty"`
-	Skill       string `yaml:"skill,omitempty" json:"skill,omitempty"`
-	File        string `yaml:"file,omitempty" json:"file,omitempty"`
-	Description string `yaml:"description,omitempty" json:"description,omitempty"`
-	Required    bool   `yaml:"required,omitempty" json:"required,omitempty"`
+// ToolRule defines a configurable external tool/service rule (e.g. codegraph, engram, linters)
+// checked for readiness and injected into matching agents' prompts.
+type ToolRule struct {
+	Name        string   `yaml:"name" json:"name"`
+	Command     string   `yaml:"command,omitempty" json:"command,omitempty"`
+	Skill       string   `yaml:"skill,omitempty" json:"skill,omitempty"`
+	File        string   `yaml:"file,omitempty" json:"file,omitempty"`
+	Description string   `yaml:"description,omitempty" json:"description,omitempty"`
+	Rule        string   `yaml:"rule,omitempty" json:"rule,omitempty"`
+	Agents      []string `yaml:"agents,omitempty" json:"agents,omitempty"` // empty applies to all agents
+	Required    bool     `yaml:"required,omitempty" json:"required,omitempty"`
 }
 
-type PrerequisitesConfig struct {
-	Enabled bool               `yaml:"enabled" json:"enabled"`
-	Tools   []PrerequisiteTool `yaml:"tools" json:"tools"`
-}
-
-type ObsidianConfig struct {
-	Enabled   bool   `yaml:"enabled" json:"enabled"`
-	VaultPath string `yaml:"vault_path,omitempty" json:"vault_path,omitempty"`
-	TasksFile string `yaml:"tasks_file,omitempty" json:"tasks_file,omitempty"` // e.g. "Projects/MyProject/Tasks.md"
-}
-
-type KittyConfig struct {
-	Socket             string `yaml:"socket" json:"socket"`
-	Layout             string `yaml:"layout" json:"layout"`
-	AllowRemoteControl string `yaml:"allow_remote_control" json:"allow_remote_control"`
-	ShowDashboardPane  bool   `yaml:"show_dashboard_pane" json:"show_dashboard_pane"`
+// RulesConfig holds general rules and tool-specific rules assigned across agents.
+type RulesConfig struct {
+	General []string   `yaml:"general,omitempty" json:"general,omitempty"`
+	Tools   []ToolRule `yaml:"tools,omitempty" json:"tools,omitempty"`
 }
 
 type HubConfig struct {
@@ -95,41 +89,24 @@ type ProjectConfig struct {
 type Config struct {
 	Orchestrator   OrchestratorConfig   `yaml:"orchestrator" json:"orchestrator"`
 	Project        ProjectConfig        `yaml:"project" json:"project"`
-	Kitty          KittyConfig          `yaml:"kitty" json:"kitty"`
 	Hub            HubConfig            `yaml:"hub" json:"hub"`
 	ModelRouting   ModelRoutingConfig   `yaml:"model_routing" json:"model_routing"`
 	TokenSafeguard TokenSafeguardConfig `yaml:"token_safeguard" json:"token_safeguard"`
 	Security       SecurityConfig       `yaml:"security" json:"security"`
-	Obsidian       ObsidianConfig       `yaml:"obsidian" json:"obsidian"`
-	Prerequisites  PrerequisitesConfig  `yaml:"prerequisites,omitempty" json:"prerequisites,omitempty"`
+	Rules          RulesConfig          `yaml:"rules,omitempty" json:"rules,omitempty"`
 	SharedPrompt   string               `yaml:"shared_prompt,omitempty" json:"shared_prompt,omitempty"`
 	BasePrompts    map[string]string    `yaml:"base_prompts,omitempty" json:"base_prompts,omitempty"`
 	Agents         []AgentConfig        `yaml:"agents" json:"agents"`
 	Source         string               `yaml:"-" json:"-"` // file that new agents are persisted to
 }
 
-// DefaultSocketPath returns a secure, user-isolated socket path.
-func DefaultSocketPath() string {
-	runtimeDir := os.Getenv("XDG_RUNTIME_DIR")
-	if runtimeDir != "" {
-		return filepath.Join(runtimeDir, "kagents.sock")
-	}
-	return filepath.Join(os.TempDir(), fmt.Sprintf("kagents-%d.sock", os.Getuid()))
-}
-
-// DefaultConfig returns a secure default multi-agent configuration with routing, safeguard, and obsidian support.
+// DefaultConfig returns a minimal, portable default multi-agent configuration.
 func DefaultConfig() *Config {
 	return &Config{
 		Orchestrator: OrchestratorConfig{Enabled: true, AgentID: "leader", MaxParallel: 2, MaxSteps: 6},
 		Project: ProjectConfig{
-			Name: "agent-mesh",
+			Name: "ohagents",
 			Root: ".",
-		},
-		Kitty: KittyConfig{
-			Socket:             DefaultSocketPath(),
-			Layout:             "splits",
-			AllowRemoteControl: "socket-only",
-			ShowDashboardPane:  true,
 		},
 		Hub: HubConfig{
 			Listen: "127.0.0.1:9099",
@@ -150,21 +127,8 @@ func DefaultConfig() *Config {
 			ConfirmActions:  false,
 			BlockedCommands: []string{"rm -rf /", "git push --force", "mkfs"},
 		},
-		SharedPrompt: "Multi-agent collaborative methodology:\n- Coordinate through the Team Leader and respect component boundaries.\n- Make minimal, verified changes; test thoroughly.\n- To delegate a subtask to a peer: kagents delegate --to <agent-id> --task '<instructions>'\n- To redirect work or ask the orchestrator to reassign: kagents delegate --to leader --task '<details>'\n- Never execute destructive host commands (e.g. force-delete, force-push).",
-		Obsidian: ObsidianConfig{
-			Enabled:   false,
-			VaultPath: "",
-			TasksFile: "Tasks.md",
-		},
-		Prerequisites: PrerequisitesConfig{
-			Enabled: true,
-			Tools: []PrerequisiteTool{
-				{Name: "git", Command: "git", File: ".git", Description: "Version control and worktree management"},
-				{Name: "codegraph", Command: "codegraph", Skill: "codegraph", File: ".codegraph", Description: "Codebase structural graph navigation"},
-				{Name: "engram", Command: "engram", Description: "Persistent memory and context coordination"},
-				{Name: "obsidian-manage", Skill: "obsidian-manage", Description: "Obsidian documentation, phases and tasks synchronization"},
-			},
-		},
+		SharedPrompt: "Multi-agent collaborative methodology:\n- Coordinate through the Team Leader and respect component boundaries.\n- Make minimal, verified changes; test thoroughly.\n- To delegate a subtask to a peer: ohagents delegate --to <agent-id> --task '<instructions>'\n- Never execute destructive host commands (e.g. force-delete, force-push).",
+		Rules:        RulesConfig{},
 		Agents: []AgentConfig{
 			{
 				ID:         "leader",
@@ -177,8 +141,8 @@ func DefaultConfig() *Config {
 				TokenLimit: 100000,
 				Cwd:        ".",
 				Env: map[string]string{
-					"ROLE":        "leader",
-					"KAGENTS_HUB": "http://127.0.0.1:9099",
+					"ROLE":         "leader",
+					"OHAGENTS_HUB": "http://127.0.0.1:9099",
 				},
 			},
 			{
@@ -215,14 +179,24 @@ func DefaultConfig() *Config {
 
 // GlobalConfigPath returns the canonical path to the user's global configuration file.
 func GlobalConfigPath() string {
-	if xdg := os.Getenv("XDG_CONFIG_HOME"); xdg != "" {
-		return filepath.Join(xdg, "kagents", "agents.yaml")
+	base := os.Getenv("XDG_CONFIG_HOME")
+	if base == "" {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return ""
+		}
+		base = filepath.Join(home, ".config")
 	}
-	home, err := os.UserHomeDir()
-	if err == nil {
-		return filepath.Join(home, ".config", "kagents", "agents.yaml")
+	primary := filepath.Join(base, "ohagents", "agents.yaml")
+	if _, err := os.Stat(primary); err == nil {
+		return primary
 	}
-	return ""
+	// Fall back to legacy path if it exists and the new one has not been created yet.
+	legacy := filepath.Join(base, "kagents", "agents.yaml")
+	if _, err := os.Stat(legacy); err == nil {
+		return legacy
+	}
+	return primary
 }
 
 // Load reads and parses a YAML configuration file, merging with global configuration when available.

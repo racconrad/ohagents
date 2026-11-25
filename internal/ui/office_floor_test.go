@@ -101,10 +101,10 @@ func TestOfficeFloorAnimationSprites(t *testing.T) {
 	spritePlan := m.floorSprite(planAgent)
 	spriteErr := m.floorSprite(errAgent)
 
-	if !strings.Contains(ansi.Strip(spriteIdle), "☕") && !strings.Contains(ansi.Strip(spriteIdle), "旦") {
+	if !strings.Contains(ansi.Strip(spriteIdle), "") && !strings.Contains(ansi.Strip(spriteIdle), "旦") {
 		t.Errorf("expected idle sprite to show coffee/tea, got %q", spriteIdle)
 	}
-	if !strings.Contains(ansi.Strip(spriteWork), "⌨️") {
+	if !strings.Contains(ansi.Strip(spriteWork), "") {
 		t.Errorf("expected work sprite to show keyboard typing, got %q", spriteWork)
 	}
 	if !strings.Contains(ansi.Strip(spritePlan), "󰒋") && !strings.Contains(ansi.Strip(spritePlan), "󰈔") {

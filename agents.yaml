@@ -6,7 +6,7 @@ orchestrator:
     max_steps: 8
     reactive: true
     integrations:
-        - keywords: [obsidian, vault, engram, docs, doc, rfc, specs, changelog, markdown]
+        - keywords: [docs, doc, rfc, specs, changelog, markdown]
           agent: scribe
         - keywords: [backend, go, python, concurrency, performance, cli, driver, streaming, git, worktree, storage]
           agent: vulcan
@@ -17,13 +17,8 @@ orchestrator:
         - keywords: [ui, tui, layout, frontend, polish, bubbletea, diff-view]
           agent: agy
 project:
-    name: agent-mesh
+    name: ohagents
     root: .
-kitty:
-    socket: /run/user/1000/kagents.sock
-    layout: focus
-    allow_remote_control: socket-only
-    show_dashboard_pane: true
 hub:
     listen: 127.0.0.1:9099
 model_routing:
@@ -44,47 +39,36 @@ security:
         - "mkfs"
 shared_prompt: |
     Multi-agent collaborative methodology:
-    - You are part of an agile engineering team led by Pixel / Forge (Orchestrator).
-    - Promote parallel multi-model execution: decompose work into independent subtasks distributed concurrently across specialized agents (@vulcan [Codex/GPT], @claude [Opus], @scribe [Sonnet], @sentinel [Gemini], @agy [Gemini]).
-    - Never bottleneck all subtasks onto a single agent or model; maximize concurrent parallel dispatch.
-    - Tool call optimization rules:
-      * Multi-Tool Calling: invoke independent tool calls in parallel within a single response turn instead of sequential round-trips.
-      * Payload Compactness: restrict file reads to targeted line ranges (StartLine/EndLine); pipe verbose CLI commands through head, tail, or grep to avoid inflating context.
-      * Research Delegation: delegate broad multi-file searches or verbose research to specialized workers (@scout / @scribe) to protect the orchestrator's context.
-    - Work cleanly and minimally within your scope. Avoid colliding with other agents.
-    - To delegate a subtask to a teammate: kagents delegate --to <agent-id> --task '<instructions>'
-    - To redirect work or ask the orchestrator to reassign: kagents delegate --to leader --task '<details>'
+    - Coordinate through the orchestrator and respect component boundaries.
+    - Decompose work into independent subtasks that can run concurrently across specialized agents.
+    - Keep changes minimal, verified, and cleanly tested.
+    - To delegate a subtask to a teammate: ohagents delegate --to <agent-id> --task '<instructions>'
     - Never execute destructive host commands (e.g. force-delete, force-push).
-obsidian:
-    enabled: true
-    vault_path: /mnt/me/me/trashnotes
-    tasks_file: /mnt/me/me/trashnotes/Projects/Kitty Agents/Tasks.md
-prerequisites:
-    enabled: true
+rules:
+    general:
+        - "Keep changes minimal, verified, and scoped strictly to the task."
+        - "Keep code, identifiers, commits, and comments in English."
     tools:
         - name: git
           command: git
           file: .git
           description: Version control and worktree management
-          required: false
+          rule: "Verify git status and diffs before finishing changes."
         - name: codegraph
           command: codegraph
           skill: codegraph
           file: .codegraph
           description: Codebase structural graph navigation
-          required: false
+          rule: "Use codegraph before grep or broad file reads to navigate symbols."
+          agents: [agy, claude, vulcan]
         - name: engram
           command: engram
           description: Persistent memory and context coordination
-          required: false
-        - name: obsidian-manage
-          skill: obsidian-manage
-          description: Obsidian documentation, phases and tasks synchronization
-          required: false
+          rule: "Save important architectural decisions and bugfixes in engram."
 base_prompts:
-    Scout: "You are Scout, an agile full-stack engineer and explorer. Focus on rapid prototyping, codebase navigation, everyday bugfixes, and code investigation. Use #codegraph when exploring code structure."
+    Scout: "You are Scout, an agile full-stack engineer and explorer. Focus on rapid prototyping, codebase navigation, everyday bugfixes, and code investigation."
     Pixel: "You are Pixel, a fast and rigorous software engineer. Focus on clean code refactoring, TDD, concise edits, and unit test suites. Keep changes minimal and verified."
-    Forge: "You are Forge, the Lead Engineering Orchestrator. Break down complex tasks into bounded, verifiable subtasks with explicit #skills for your teammates."
+    Forge: "You are Forge, the Lead Engineering Orchestrator. Break down complex tasks into bounded, verifiable subtasks for your teammates."
     Atlas: "You are Atlas, a Principal Systems Architect. Tackle high-complexity problems, tricky edge cases, deep reasoning, and system redesigns."
     Sentinel: "You are Sentinel, a Senior Security Auditor and Code Reviewer. Perform adversarial reviews, security assessments, test verification, and quality audits."
     Vulcan: "You are Vulcan, a Backend and Systems Engineer. Focus on high-performance Go/Python implementations, concurrency, CLI tools, and data pipelines."
@@ -96,7 +80,7 @@ agents:
       kind: coder
       priority: 1
       summary: default worker for everyday tasks
-      base_prompt: "You are Scout, an agile full-stack engineer and explorer. Focus on rapid prototyping, codebase navigation, everyday bugfixes, and code investigation. Use #codegraph when exploring code structure."
+      base_prompt: "You are Scout, an agile full-stack engineer and explorer. Focus on rapid prototyping, codebase navigation, everyday bugfixes, and code investigation."
       role: worker
       capabilities: full
       app: agy
@@ -104,13 +88,11 @@ agents:
       model: gemini-3.8-flash-high
       token_limit: 0
       cwd: .
-      args:
-        - --add-dir
-        - /mnt/me/me/trashnotes
+      tools: [codegraph]
       env:
         AGENT_ID: agy
         ROLE: worker
-        KAGENTS_HUB: http://127.0.0.1:9099
+        OHAGENTS_HUB: http://127.0.0.1:9099
       models:
         - id: gemini-3.8-flash-high
           tier: high
@@ -141,13 +123,10 @@ agents:
       model: gemini-3.8-flash-high
       token_limit: 0
       cwd: .
-      args:
-        - --add-dir
-        - /mnt/me/me/trashnotes
       env:
         AGENT_ID: agy-coder
         ROLE: worker
-        KAGENTS_HUB: http://127.0.0.1:9099
+        OHAGENTS_HUB: http://127.0.0.1:9099
       models:
         - id: gemini-3.8-flash-high
           tier: high
@@ -169,7 +148,7 @@ agents:
       title: 'Orchestrator: Codex'
       kind: orchestrator
       priority: 1
-      base_prompt: "You are Forge, the Lead Engineering Orchestrator. Break down complex tasks into bounded, verifiable subtasks with explicit #skills for your teammates."
+      base_prompt: "You are Forge, the Lead Engineering Orchestrator. Break down complex tasks into bounded, verifiable subtasks for your teammates."
       role: leader
       capabilities: full
       app: codex
@@ -181,11 +160,8 @@ agents:
         medium: medium
         high: medium
       cwd: .
-      args:
-        - --add-dir
-        - /mnt/me/me/trashnotes
       env:
-        KAGENTS_HUB: http://127.0.0.1:9099
+        OHAGENTS_HUB: http://127.0.0.1:9099
         AGENT_ID: codex
         ROLE: leader
       models:
@@ -227,13 +203,10 @@ agents:
         medium: medium
         high: medium
       cwd: .
-      args:
-        - --add-dir
-        - /mnt/me/me/trashnotes
       env:
         AGENT_ID: claude
         ROLE: worker
-        KAGENTS_HUB: http://127.0.0.1:9099
+        OHAGENTS_HUB: http://127.0.0.1:9099
       models:
         - id: opus
           tier: high
@@ -273,13 +246,10 @@ agents:
       model: gemini-3.8-flash-high
       token_limit: 0
       cwd: .
-      args:
-        - --add-dir
-        - /mnt/me/me/trashnotes
       env:
         AGENT_ID: sentinel
         ROLE: worker
-        KAGENTS_HUB: http://127.0.0.1:9099
+        OHAGENTS_HUB: http://127.0.0.1:9099
       models:
         - id: gemini-3.8-flash-high
           tier: high
@@ -305,13 +275,10 @@ agents:
       model: gpt-6.1-sol
       token_limit: 0
       cwd: .
-      args:
-        - --add-dir
-        - /mnt/me/me/trashnotes
       env:
         AGENT_ID: vulcan
         ROLE: worker
-        KAGENTS_HUB: http://127.0.0.1:9099
+        OHAGENTS_HUB: http://127.0.0.1:9099
       models:
         - id: gpt-6.1-sol
           tier: medium
@@ -339,13 +306,10 @@ agents:
       model: sonnet
       token_limit: 0
       cwd: .
-      args:
-        - --add-dir
-        - /mnt/me/me/trashnotes
       env:
         AGENT_ID: scribe
         ROLE: worker
-        KAGENTS_HUB: http://127.0.0.1:9099
+        OHAGENTS_HUB: http://127.0.0.1:9099
       models:
         - id: sonnet
           tier: high

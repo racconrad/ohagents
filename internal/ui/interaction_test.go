@@ -17,7 +17,7 @@ import (
 func operationalDashboard() DashboardModel {
 	m := NewDashboardModel("http://hub.test")
 	next, _ := m.Update(tea.WindowSizeMsg{Width: 90, Height: 28})
-	next, _ = next.Update(statusResponseMsg{ActiveLeaderID: "leader", ActiveLeaderModel: "sonnet", KittyConnected: true, UsageKnown: true, MaxTokens: 250000, TotalTokens: 120, ReservedTokens: 2000, Agents: []*hub.AgentState{
+	next, _ = next.Update(statusResponseMsg{ActiveLeaderID: "leader", ActiveLeaderModel: "sonnet", UsageKnown: true, MaxTokens: 250000, TotalTokens: 120, ReservedTokens: 2000, Agents: []*hub.AgentState{
 		{ID: "leader", Title: "Lead", Model: "sonnet", Status: "IDLE", Connection: "cli_ready", UsageKnown: true},
 		{ID: "codex", Title: "Code worker", Model: "user-model", Status: "WORKING", Connection: "cli_ready", ActiveTaskID: "task-code", PID: 1234, ProcessState: "running", TokensUsed: 120, TokenLimit: 75000, TaskStartTime: time.Now().Add(-100 * time.Second), ReservedTokens: 2000, UsageKnown: true, LastActivityAt: time.Now().Add(-95 * time.Second), Attention: true},
 		{ID: "agy", Title: "Review worker", Model: "default", Status: "IDLE", Connection: "cli_ready", UsageKnown: true},

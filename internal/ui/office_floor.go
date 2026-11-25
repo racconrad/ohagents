@@ -71,7 +71,7 @@ func (m DashboardModel) officeFloorHeader(width int) string {
 		}
 	}
 
-	left := heading.Render("🏢 Virtual Office") + " " + active.Render("[Floor View]") + "  " +
+	left := heading.Render(" Virtual Office") + " " + active.Render("[Floor View]") + "  " +
 		muted.Render(fmt.Sprintf("%d total · %d working · %d lounge · %d conference", len(m.agents), working, idle, planning))
 
 	right := accent.Render("[v]") + muted.Render(" toggle grid │ ") +
@@ -101,17 +101,17 @@ func (m DashboardModel) categorizeAgents() (idle, planning, working []*hub.Agent
 
 func (m DashboardModel) renderLoungeZone(agents []*hub.AgentState, width int) []string {
 	var out []string
-	topBorder := "┌─ ☕ Coffee & Break Lounge "
+	topBorder := "┌─  Coffee & Break Lounge "
 	if pad := width - ansi.StringWidth(topBorder) - 1; pad > 0 {
 		topBorder += strings.Repeat("─", pad) + "┐"
 	} else {
 		topBorder += "┐"
 	}
 	out = append(out, heading.Render(topBorder))
-	out = append(out, "│ "+muted.Render("🚰 Watercooler  ☕ Espresso Bar")+padToEdge(width-33)+"│")
+	out = append(out, "│ "+muted.Render(" Watercooler   Espresso Bar")+padToEdge(width-3-ansi.StringWidth(muted.Render(" Watercooler   Espresso Bar")))+"│")
 
 	if len(agents) == 0 {
-		out = append(out, "│ "+muted.Render("Quiet break room — all agents are at work")+padToEdge(width-44)+"│")
+		out = append(out, "│ "+muted.Render("Quiet break room — all agents are at work")+padToEdge(width-3-ansi.StringWidth(muted.Render("Quiet break room — all agents are at work")))+"│")
 	} else {
 		for _, a := range agents {
 			sprite := m.floorSprite(a)
@@ -138,17 +138,17 @@ func (m DashboardModel) renderLoungeZone(agents []*hub.AgentState, width int) []
 
 func (m DashboardModel) renderConferenceZone(agents []*hub.AgentState, width int) []string {
 	var out []string
-	topBorder := "┌─ 📊 Conference & Planning Table "
+	topBorder := "┌─  Conference & Planning Table "
 	if pad := width - ansi.StringWidth(topBorder) - 1; pad > 0 {
 		topBorder += strings.Repeat("─", pad) + "┐"
 	} else {
 		topBorder += "┐"
 	}
 	out = append(out, heading.Render(topBorder))
-	out = append(out, "│ "+muted.Render("🪑 Central Strategy & Design Table")+padToEdge(width-36)+"│")
+	out = append(out, "│ "+muted.Render(" Central Strategy & Design Table")+padToEdge(width-3-ansi.StringWidth(muted.Render(" Central Strategy & Design Table")))+"│")
 
 	if len(agents) == 0 {
-		out = append(out, "│ "+muted.Render("Table clear — no active planning sessions")+padToEdge(width-44)+"│")
+		out = append(out, "│ "+muted.Render("Table clear — no active planning sessions")+padToEdge(width-3-ansi.StringWidth(muted.Render("Table clear — no active planning sessions")))+"│")
 	} else {
 		for _, a := range agents {
 			sprite := m.floorSprite(a)
@@ -174,7 +174,7 @@ func (m DashboardModel) renderConferenceZone(agents []*hub.AgentState, width int
 }
 
 func (m DashboardModel) renderCorridorZone(width int) []string {
-	title := " 🚶 Corridors & Active Transit "
+	title := "  Corridors & Active Transit "
 	halfPad := max(0, (width-ansi.StringWidth(title))/2)
 	border := strings.Repeat("═", halfPad) + title + strings.Repeat("═", max(0, width-halfPad-ansi.StringWidth(title)))
 
@@ -189,7 +189,7 @@ func (m DashboardModel) renderCorridorZone(width int) []string {
 		transitText := fmt.Sprintf("  %s %s ──( task: %s )──> %s", runner, m.displayName(h.from), ansi.Truncate(h.text, max(10, width-45), "…"), m.displayName(h.to))
 		lines = append(lines, active.Render(padLine(transitText, width)))
 	} else {
-		runnerFrames := []string{"  🚶    ... ", "   🚶   ... ", "    🚶  ... ", "     🚶 ... "}
+		runnerFrames := []string{"      ... ", "      ... ", "      ... ", "      ... "}
 		lines = append(lines, muted.Render(runnerFrames[m.frame%len(runnerFrames)]+"aisles clear · agents in motion between desks"))
 	}
 	return lines
@@ -197,7 +197,7 @@ func (m DashboardModel) renderCorridorZone(width int) []string {
 
 func (m DashboardModel) renderWorkstationsZone(agents []*hub.AgentState, width int) []string {
 	var lines []string
-	lines = append(lines, heading.Render("🖥️ Workstations & Code Desks"))
+	lines = append(lines, heading.Render(" Workstations & Code Desks"))
 
 	if len(agents) == 0 {
 		lines = append(lines, muted.Render("  All desks currently unoccupied."))
@@ -249,7 +249,7 @@ func (m DashboardModel) renderWorkstationDesk(a *hub.AgentState, width int) []st
 		marker = "> "
 	}
 
-	top := fmt.Sprintf("┌─ 🖥️ %s%s ", marker, agentName(a))
+	top := fmt.Sprintf("┌─  %s%s ", marker, agentName(a))
 	if pad := width - ansi.StringWidth(top) - 1; pad > 0 {
 		top += strings.Repeat("─", pad) + "┐"
 	} else {
@@ -291,6 +291,10 @@ func (m DashboardModel) renderWorkstationDesk(a *hub.AgentState, width int) []st
 
 func (m DashboardModel) floorSprite(a *hub.AgentState) string {
 	switch {
+	case a.Status == "LIMITED":
+		return warning.Render("(-_-) ")
+	case a.Status == "NEEDS_HUMAN":
+		return warning.Bold(true).Render("(?.?) ")
 	case a.Status == "ERROR":
 		return danger.Render("(x.x) 󰅚")
 	case a.Attached:
@@ -301,10 +305,10 @@ func (m DashboardModel) floorSprite(a *hub.AgentState) string {
 		sprites := []string{"(•_•) 󰒋", "(•o•) 󰒋", "(•_•) 󰈔", "(•-•) 󰒋"}
 		return accent.Render(sprites[m.frame%len(sprites)])
 	case a.Status == "WORKING":
-		sprites := []string{"(>.<) ⌨️ ", "(o.o) ⌨️ ", "(>.o) ⌨️ ", "(o.<) ⌨️ "}
+		sprites := []string{"(>.<)  ", "(o.o)  ", "(>.o)  ", "(o.<)  "}
 		return warning.Render(sprites[m.frame%len(sprites)])
 	default:
-		sprites := []string{"(-.-) ☕", "(o.o) ☕", "(˘▽˘)旦", "(o_o) ☕"}
+		sprites := []string{"(-.-) ", "(o.o) ", "(˘▽˘)旦", "(o_o) "}
 		return muted.Render(sprites[m.frame%len(sprites)])
 	}
 }

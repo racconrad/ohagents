@@ -5,9 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 
 	"github.com/racconrad/ohagents/internal/config"
@@ -78,69 +75,5 @@ func TestHubChatValidation(t *testing.T) {
 
 	if w.Code != http.StatusBadRequest {
 		t.Fatalf("expected 400 Bad Request for empty chat, got %d", w.Code)
-	}
-}
-
-func TestHubObsidianSync(t *testing.T) {
-	tmpDir := t.TempDir()
-	scriptsDir := filepath.Join(tmpDir, "System", "scripts")
-	if err := os.MkdirAll(scriptsDir, 0755); err != nil {
-		t.Fatal(err)
-	}
-
-	fakeScript := filepath.Join(scriptsDir, "tashnotes_sync.py")
-	scriptContent := `import sys
-proj = sys.argv[2] if len(sys.argv) > 2 else "all"
-print(f"synced {proj} -> Projects/Test")
-`
-	if err := os.WriteFile(fakeScript, []byte(scriptContent), 0755); err != nil {
-		t.Fatal(err)
-	}
-
-	tasksFile := filepath.Join(tmpDir, "Tasks.md")
-	if err := os.WriteFile(tasksFile, []byte("- [ ] [T-1] Test task\n"), 0644); err != nil {
-		t.Fatal(err)
-	}
-
-	cfg := config.DefaultConfig()
-	cfg.Obsidian.Enabled = true
-	cfg.Obsidian.VaultPath = tmpDir
-	cfg.Obsidian.TasksFile = tasksFile
-	server := NewServer(cfg)
-
-	body, _ := json.Marshal(ObsidianSyncRequest{Project: "test-mesh"})
-	req := httptest.NewRequest(http.MethodPost, "/obsidian/sync", bytes.NewReader(body))
-	w := httptest.NewRecorder()
-	server.handleObsidianSync(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Fatalf("expected 200 OK for obsidian sync, got %d: %s", w.Code, w.Body.String())
-	}
-
-	var resp struct {
-		Status string `json:"status"`
-		Output string `json:"output"`
-		Tasks  []any  `json:"tasks"`
-	}
-	if err := json.Unmarshal(w.Body.Bytes(), &resp); err != nil {
-		t.Fatalf("invalid json response: %v", err)
-	}
-	if resp.Status != "ok" || !strings.Contains(resp.Output, "synced test-mesh") {
-		t.Errorf("unexpected sync response: %+v", resp)
-	}
-	if len(resp.Tasks) != 1 {
-		t.Errorf("expected 1 task parsed, got %d", len(resp.Tasks))
-	}
-
-	// Verify chat history received telemetry
-	found := false
-	for _, msg := range server.chatHistory {
-		if msg.Sender == "obsidian" && strings.Contains(msg.Text, "Obsidian synchronized") {
-			found = true
-			break
-		}
-	}
-	if !found {
-		t.Errorf("expected obsidian sync message in chatHistory, got: %+v", server.chatHistory)
 	}
 }

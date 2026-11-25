@@ -65,7 +65,7 @@ func (s *Server) eligibleFor(a config.AgentConfig, readOnly bool) bool {
 func (s *Server) eligibleForExcluding(a config.AgentConfig, readOnly bool, excludeID string) bool {
 	return a.IsEnabled() && s.busyReasonExcluding(a, readOnly, excludeID) == "" && s.check(a) == nil
 }
-func (s *Server) route(prompt string, comp router.Complexity, reserve int64, model, requiredWorkspace, target, role, excludeID string) (config.AgentConfig, string, string, error) {
+func (s *Server) route(prompt string, comp router.Complexity, reserve int64, model, requiredWorkspace, target, role, excludeID, avoid string) (config.AgentConfig, string, string, error) {
 	cfg := *s.cfg
 	cfg.Agents = append([]config.AgentConfig(nil), s.cfg.Agents...)
 	for i := range cfg.Agents {
@@ -80,7 +80,7 @@ func (s *Server) route(prompt string, comp router.Complexity, reserve int64, mod
 		prompt = "@" + target + " " + prompt
 	}
 	return router.SelectWorkerFor(&cfg, prompt, comp, model, func(a config.AgentConfig) bool {
-		if target == "" && s.agentStates[a.ID].Status == "ERROR" {
+		if target == "" && (s.agentStates[a.ID].Status == "ERROR" || a.ID == avoid || s.unavailableReason(a) != "") {
 			return false
 		}
 		return (role == "" || strings.EqualFold(a.Kind, role)) && s.eligibleForExcluding(a, false, excludeID) && s.budgetAvailable(a, reserve) && (requiredWorkspace == "" || s.workspace(a) == requiredWorkspace)
@@ -130,9 +130,9 @@ func (s *Server) dispatchLocked(req DelegateRequest) (*TaskRecord, error) {
 	reason := "explicit agent selection"
 	if !req.planOnly {
 		var err error
-		a, model, reason, err = s.route(routingTask, comp, reserve, req.Model, req.requiredWorkspace, req.To, req.role, req.From)
+		a, model, reason, err = s.route(routingTask, comp, reserve, req.Model, req.requiredWorkspace, req.To, req.role, req.From, req.avoid)
 		if err != nil && req.role != "" { // unknown or busy role: fall back to any worker
-			a, model, reason, err = s.route(routingTask, comp, reserve, req.Model, req.requiredWorkspace, req.To, "", req.From)
+			a, model, reason, err = s.route(routingTask, comp, reserve, req.Model, req.requiredWorkspace, req.To, "", req.From, req.avoid)
 		}
 		if err != nil {
 			if why := s.anyBusyReason(); why != "" {
@@ -141,6 +141,18 @@ func (s *Server) dispatchLocked(req DelegateRequest) (*TaskRecord, error) {
 			return nil, err
 		}
 		ok = true
+	} else if why := s.unavailableReason(a); !ok || why != "" || a.ID == req.avoid {
+		// Read-only turns (chat, planning) move to any available agent when the principal cannot answer.
+		sub, subModel, _, err := s.route(routingTask, comp, reserve, "", "", "", "", req.From, req.avoid)
+		if err == nil {
+			if ok {
+				if why == "" {
+					why = "it just failed"
+				}
+				s.message("orchestrator", s.activeLeaderID, fmt.Sprintf("󰁔 %s is unavailable (%s); %s answers instead", a.ID, why, sub.ID))
+			}
+			a, model, reason, ok = sub, subModel, "substitute for unavailable "+req.To, true
+		}
 	}
 	if !ok {
 		return nil, fmt.Errorf("agent %q not found", req.To)

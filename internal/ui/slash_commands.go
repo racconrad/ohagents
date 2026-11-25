@@ -50,7 +50,6 @@ var builtInCommands = []struct {
 	{"/sub", "Open SubChat inspector or dispatch direct action: /sub @<agent> [task]"},
 	{"/sidebar", "Toggle sidebar collapse/fullscreen mode (Ctrl+B)"},
 	{"/tasks", "Switch sidebar to Tasks view"},
-	{"/obsidian", "Synchronize Obsidian vault notes and tasks (/obsidian sync [project])"},
 	{"/fases", "Switch sidebar to Plan Phases view"},
 	{"/flow", "Alias for /fases (multi-agent plan pipeline)"},
 	{"/worktrees", "Switch sidebar to Worktrees view"},
@@ -307,41 +306,20 @@ func (m *DashboardModel) handleSlashCommand(input string) (bool, tea.Cmd) {
 		}
 		return true, nil
 	case "/doctor":
-		m.notice = "Doctor check: use 'kagents doctor' from shell for live CLI protocol tests."
+		m.notice = "Doctor check: use 'ohagents doctor' from shell for live CLI protocol tests."
 		return true, nil
 	case "/status":
 		m.notice = fmt.Sprintf("Leader: %s · Tasks: %d · Tokens: %d/%d", m.activeLeaderID, len(m.tasks), m.totalTokens, m.maxTokens)
 		return true, nil
 	case "/version":
-		m.notice = "kagents version 0.4.0"
+		m.notice = "ohagents version 0.5.0"
 		return true, nil
-	case "/obsidian", "/obsidian-sync":
-		parts := strings.Fields(arg)
-		action := "sync"
-		project := ""
-		if len(parts) > 0 {
-			action = strings.ToLower(parts[0])
-			if len(parts) > 1 {
-				project = parts[1]
-			}
-		}
-		switch action {
-		case "sync":
-			m.notice = "Synchronizing Obsidian vault..."
-			return true, syncObsidian(m.hubURL, project)
-		case "tasks":
-			m.setView(1)
-			return true, nil
-		default:
-			m.notice = "Synchronizing Obsidian vault..."
-			return true, syncObsidian(m.hubURL, action)
-		}
 	case "/palette":
 		m.palettePicker()
 		return true, nil
 	case "/help", "/?", "/ayuda":
 		m.picker = helpPicker()
-		m.notice = "Commands: /leader /model /effort /skills /mcp /attach /inspect /tasks /obsidian /agents /flow /panels /clear /panic /history /restore /tokens /solve /reactivate /copy /transcript /cancel /exit"
+		m.notice = "Commands: /leader /model /effort /skills /mcp /attach /inspect /tasks /agents /flow /usage /clear /panic /history /restore /tokens /solve /reactivate /copy /transcript /cancel /exit"
 		return true, nil
 	}
 	return false, nil

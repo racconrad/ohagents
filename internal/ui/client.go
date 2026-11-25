@@ -12,7 +12,6 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/racconrad/ohagents/internal/hub"
-	"github.com/racconrad/ohagents/internal/obsidian"
 )
 
 const maxResponseBytes = 32 << 20
@@ -194,36 +193,6 @@ func addNewAgent(hubURL string, payload map[string]any) tea.Cmd {
 
 func resetAgent(hubURL, agentID string) tea.Cmd {
 	return postAction(hubURL, "/agents/reset", map[string]string{"agent_id": agentID})
-}
-
-type obsidianSyncMsg struct {
-	Output string              `json:"output"`
-	Tasks  []obsidian.TaskItem `json:"tasks,omitempty"`
-}
-
-func syncObsidian(hubURL, project string) tea.Cmd {
-	return func() tea.Msg {
-		body := map[string]string{}
-		if project != "" {
-			body["project"] = project
-		}
-		data, err := request(hubURL, http.MethodPost, "/obsidian/sync", body)
-		if err != nil {
-			return err
-		}
-		var resp struct {
-			Status string              `json:"status"`
-			Output string              `json:"output"`
-			Tasks  []obsidian.TaskItem `json:"tasks"`
-		}
-		if err := json.Unmarshal(data, &resp); err != nil {
-			return fmt.Errorf("decode /obsidian/sync: %w", err)
-		}
-		return obsidianSyncMsg{
-			Output: resp.Output,
-			Tasks:  resp.Tasks,
-		}
-	}
 }
 
 type worktreeDiffMsg struct {

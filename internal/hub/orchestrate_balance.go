@@ -3,8 +3,6 @@ package hub
 import (
 	"fmt"
 	"strings"
-
-	"github.com/racconrad/ohagents/internal/obsidian"
 )
 
 func clipOutput(out string) string { return clipTo(out, 8192) }
@@ -104,39 +102,4 @@ func isVerificationFailure(vres TaskRecord, werr error) bool {
 		return true
 	}
 	return false
-}
-
-func (s *Server) syncPlanToObsidian(plan *taskPlan) {
-	if s.cfg == nil || !s.cfg.Obsidian.Enabled || s.cfg.Obsidian.TasksFile == "" || plan == nil {
-		return
-	}
-	var steps []obsidian.PlanStepDoc
-	for _, st := range plan.Steps {
-		status := "pending"
-		if res, ok := plan.Results[st.ID]; ok {
-			status = res.Status
-		}
-		steps = append(steps, obsidian.PlanStepDoc{
-			ID:        st.ID,
-			Agent:     st.Agent,
-			Task:      st.Task,
-			DependsOn: st.DependsOn,
-			Status:    status,
-		})
-	}
-	doc := obsidian.PlanDoc{
-		ID:        plan.ID,
-		Prompt:    plan.Prompt,
-		Status:    plan.Status,
-		CreatedAt: plan.CreatedAt,
-		Steps:     steps,
-	}
-	_ = obsidian.SyncPlanToTasks(s.cfg.Obsidian.TasksFile, doc)
-}
-
-func (s *Server) updatePlanStepInObsidian(planID, stepID, status string) {
-	if s.cfg == nil || !s.cfg.Obsidian.Enabled || s.cfg.Obsidian.TasksFile == "" {
-		return
-	}
-	_ = obsidian.UpdatePlanStepStatus(s.cfg.Obsidian.TasksFile, planID, stepID, status)
 }

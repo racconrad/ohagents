@@ -56,16 +56,6 @@ func TestProcessProgressAndCancellation(t *testing.T) {
 		t.Fatal("allowed cancellation of completed task")
 	}
 }
-func TestFocusAgentUsesAgentIdentity(t *testing.T) {
-	s := executionServer(t, func(context.Context, provider.Request) (provider.Result, error) { return provider.Result{}, nil })
-	got := ""
-	s.focus = func(_ context.Context, match string) error { got = match; return nil }
-	w := httptest.NewRecorder()
-	s.handleAgentFocus(w, httptest.NewRequest(http.MethodPost, "/agents/focus", strings.NewReader(`{"agent_id":"codex"}`)))
-	if w.Code != http.StatusOK || got != "codex" {
-		t.Fatalf("wrong focus %d %q", w.Code, got)
-	}
-}
 func TestLiveOutputKeepsBoundedTail(t *testing.T) {
 	release := make(chan struct{})
 	started := make(chan struct{})

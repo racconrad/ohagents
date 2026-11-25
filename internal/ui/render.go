@@ -145,11 +145,11 @@ func (m DashboardModel) flowHeader() string {
 		glyph := "·"
 		switch step.Status {
 		case "done":
-			glyph = "✓"
+			glyph = ""
 		case "running":
 			glyph = m.spinner()
 		case "failed":
-			glyph = "✗"
+			glyph = ""
 		case "retry":
 			glyph = "󰑓"
 		}

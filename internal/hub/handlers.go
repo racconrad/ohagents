@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/racconrad/ohagents/internal/config"
-	"github.com/racconrad/ohagents/internal/obsidian"
 	"net/http"
 	"strings"
 )
@@ -78,64 +77,6 @@ func (s *Server) handleSessionClear(w http.ResponseWriter, r *http.Request) {
 	}
 	s.clearSession()
 	writeJSON(w, http.StatusOK, map[string]string{"status": "session_cleared", "message": "Cache and history cleared"})
-}
-func (s *Server) handleObsidianTasks(w http.ResponseWriter, r *http.Request) {
-	if !s.cfg.Obsidian.Enabled {
-		http.Error(w, "Obsidian integration disabled", http.StatusForbidden)
-		return
-	}
-	tasks, err := obsidian.ParseTasks(s.cfg.Obsidian.TasksFile)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	writeJSON(w, http.StatusOK, tasks)
-}
-func (s *Server) handleObsidianSync(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost && r.Method != http.MethodGet {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	var req ObsidianSyncRequest
-	if r.Method == http.MethodPost && r.Body != nil {
-		_ = json.NewDecoder(r.Body).Decode(&req)
-	}
-	if req.Project == "" {
-		req.Project = r.URL.Query().Get("project")
-	}
-
-	vaultPath := ""
-	tasksFile := ""
-	if s.cfg != nil {
-		vaultPath = s.cfg.Obsidian.VaultPath
-		tasksFile = s.cfg.Obsidian.TasksFile
-	}
-
-	result, err := obsidian.RunSync(r.Context(), vaultPath, tasksFile, req.Project)
-	if err != nil {
-		http.Error(w, fmt.Sprintf("Obsidian sync failed: %v", err), http.StatusInternalServerError)
-		return
-	}
-
-	s.mu.Lock()
-	summary := strings.TrimSpace(result.Output)
-	if firstLine := strings.Split(summary, "\n")[0]; firstLine != "" {
-		summary = firstLine
-	}
-	msg := fmt.Sprintf("Obsidian synchronized: %s", summary)
-	if len(result.Tasks) > 0 {
-		msg = fmt.Sprintf("Obsidian synchronized (%d tasks): %s", len(result.Tasks), summary)
-	}
-	s.message("obsidian", s.activeLeaderID, msg)
-	s.mu.Unlock()
-
-	writeJSON(w, http.StatusOK, map[string]any{
-		"status":      "ok",
-		"message":     "Obsidian synchronized",
-		"output":      result.Output,
-		"tasks":       result.Tasks,
-		"script_path": result.ScriptPath,
-	})
 }
 func (s *Server) handleLeaderSwitch(w http.ResponseWriter, r *http.Request) {
 	if !post(w, r) {

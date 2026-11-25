@@ -54,16 +54,18 @@ func (s *Server) runPlan(plan taskPlan, leader string, verify bool) {
 			if r.Status == "failed" || r.Status == "canceled" {
 				if r.Status == "failed" {
 					s.mu.Lock()
-					s.reactivateOrWarn(r.To)
+					if s.agentStates[r.To] != nil && s.agentStates[r.To].Status == "ERROR" {
+						s.reactivateOrWarn(r.To)
+					}
 					s.lastFailedTask = &r
 					s.lastFailedAgent = r.To
 					s.mu.Unlock()
 
-					if !retried[step] && transientError(r.Error) {
+					if !retried[step] && classifyFailure(r.Error) != failOther {
 						retried[step] = true
 						retry := sent[step]
-						retry.To = "" // allows routing to best available worker or reactivated worker
-						retry.Task += failureNote(r)
+						retry.To, retry.avoid = "", r.To
+						retry.Task += failureNote(r) + handoffNote
 						s.lockedMessage("orchestrator", leader, fmt.Sprintf("󰑓 Worker %s encountered transient failure on step %s. Retrying...", r.To, step))
 						s.mu.Lock()
 						rr, err := s.dispatchLocked(retry)
@@ -83,7 +85,6 @@ func (s *Server) runPlan(plan taskPlan, leader string, verify bool) {
 					}
 				}
 				s.flowSet(step, "failed", r.To, r.Error)
-				s.updatePlanStepInObsidian(plan.ID, step, "failed")
 				plan.Status = PlanFailed
 				plan.FailedStep = step
 				s.recordStepResult(plan.ID, step, StepResult{
@@ -185,7 +186,6 @@ func (s *Server) runPlan(plan taskPlan, leader string, verify bool) {
 
 			stallStart = time.Time{}
 			s.flowSet(step, "done", r.To, "")
-			s.updatePlanStepInObsidian(plan.ID, step, "done")
 			s.lockedMessage("orchestrator", leader, fmt.Sprintf("󰄬 Step %s completed by @%s (%s)", step, r.To, r.Duration))
 			s.postStepResult(step, r)
 			completed[step] = r
@@ -420,7 +420,6 @@ Team results:
 
 	s.mu.Lock()
 	plan.Status = PlanDone
-	s.syncPlanToObsidian(&plan)
 	if !s.planStartedAt.IsZero() {
 		s.planDuration = time.Since(s.planStartedAt).Round(time.Second).String()
 		s.planStartedAt = time.Time{}

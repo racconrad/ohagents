@@ -1,16 +1,13 @@
 package hub
 
 import (
-	"context"
 	"fmt"
 	"net/http"
-	"os"
-	"time"
 
 	"github.com/racconrad/ohagents/internal/provider"
 )
 
-// handleAgentAttach opens the agent's interactive CLI through the pane backend.
+// handleAgentAttach validates an agent and returns the shell command to attach interactively in any terminal.
 func (s *Server) handleAgentAttach(w http.ResponseWriter, r *http.Request) {
 	if !post(w, r) {
 		return
@@ -24,7 +21,7 @@ func (s *Server) handleAgentAttach(w http.ResponseWriter, r *http.Request) {
 	}
 	s.mu.RLock()
 	a, ok := s.agent(req.AgentID)
-	cwd, source := s.workspace(a), s.cfg.Source
+	cwd := s.workspace(a)
 	s.mu.RUnlock()
 	if !ok || !a.IsEnabled() {
 		http.Error(w, "agent unavailable", http.StatusNotFound)
@@ -34,25 +31,15 @@ func (s *Server) handleAgentAttach(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
-	exe, err := os.Executable()
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	argv := []string{exe, "attach", a.ID, "--hub", s.hubURL()}
-	if source != "" {
-		argv = append(argv, "--config", source)
-	}
+	cmd := fmt.Sprintf("ohagents attach %s --hub %s", a.ID, s.hubURL())
 	if req.Resume {
-		argv = append(argv, "--continue")
+		cmd += " --continue"
 	}
-	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
-	defer cancel()
-	if err := s.launch(ctx, "attach: "+a.ID, cwd, argv); err != nil {
-		http.Error(w, fmt.Sprintf("Agent pane unavailable (%v); run `kagents attach %s --hub %s` in a terminal.", err, a.ID, s.hubURL()), http.StatusServiceUnavailable)
-		return
-	}
-	writeJSON(w, http.StatusOK, map[string]string{"status": "attached"})
+	writeJSON(w, http.StatusOK, map[string]string{
+		"status":  "command",
+		"command": cmd,
+		"cwd":     cwd,
+	})
 }
 
 func (s *Server) hubURL() string {

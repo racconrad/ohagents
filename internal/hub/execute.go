@@ -11,8 +11,14 @@ import (
 )
 
 func (s *Server) execute(ctx context.Context, index int, a config.AgentConfig, req DelegateRequest, model string, reserve int64) {
+	if req.Cwd != "" {
+		a.Cwd = req.Cwd
+	}
 	if a.Env == nil {
 		a.Env = map[string]string{}
+	}
+	if a.Env["OHAGENTS_HUB"] == "" {
+		a.Env["OHAGENTS_HUB"] = "http://" + s.cfg.Hub.Listen
 	}
 	if a.Env["KAGENTS_HUB"] == "" {
 		a.Env["KAGENTS_HUB"] = "http://" + s.cfg.Hub.Listen
@@ -93,6 +99,15 @@ func (s *Server) execute(ctx context.Context, index int, a config.AgentConfig, r
 			st.Status = "IDLE" // a hung run says nothing about the agent itself
 		}
 		text = fmt.Sprintf("󰀦 The task failed on agent %s (%s): %s\n\n%s", a.ID, a.App, err.Error(), s.errorSolutions(a.ID, err.Error()))
+		kind := classifyFailure(err.Error())
+		s.markFailure(a, kind, err.Error())
+		if !record.Canceled {
+			if next, ferr := s.failover(*record, req, kind); next != nil {
+				text = fmt.Sprintf("󰑓 %s stopped (%s). %s continues the task as %s.", a.ID, clipTask(err.Error()), next.To, next.ID)
+			} else if ferr != nil && kind != failOther {
+				text += "\n\nNo other agent could take over: " + ferr.Error()
+			}
+		}
 	}
 	if record.Canceled {
 		record.Status = "canceled"
@@ -134,7 +149,7 @@ func (s *Server) taskPrompt(a config.AgentConfig, req DelegateRequest) string {
 	}
 	shared := s.cfg.SharedPrompt
 	if shared == "" {
-		shared = "Multi-agent collaborative methodology:\n- Coordinate through the Team Leader and respect component boundaries.\n- Make minimal, verified changes; test thoroughly.\n- To delegate a subtask to a peer: kagents delegate --to <agent-id> --task '<instructions>'\n- To redirect work or ask the orchestrator to reassign: kagents delegate --to leader --task '<details>'\n- Never execute destructive host commands (e.g. force-delete, force-push)."
+		shared = "Multi-agent collaborative methodology:\n- Coordinate through the Team Leader and respect component boundaries.\n- Make minimal, verified changes; test thoroughly.\n- To delegate a subtask to a peer: ohagents delegate --to <agent-id> --task '<instructions>'\n- Never execute destructive host commands (e.g. force-delete, force-push)."
 	}
 	b.WriteString(fmt.Sprintf("=== SHARED TEAM METHODOLOGY ===\nLead Orchestrator: %s\n%s\n", s.activeLeaderID, shared))
 	var peers []string
@@ -155,6 +170,9 @@ func (s *Server) taskPrompt(a config.AgentConfig, req DelegateRequest) string {
 		b.WriteString("Teammates for delegation:\n" + strings.Join(peers, "\n") + "\n")
 	}
 	b.WriteString(toolPreference + "\n===============================\n\n")
+	if rulesBlock := s.cfg.FormatRulesForAgent(a.ID); rulesBlock != "" {
+		b.WriteString(rulesBlock)
+	}
 
 	s.mu.RLock()
 	if s.pendingPlan != nil && len(s.pendingPlan.Steps) > 0 {
@@ -171,7 +189,7 @@ func (s *Server) taskPrompt(a config.AgentConfig, req DelegateRequest) string {
 			}
 			fmt.Fprintf(&planB, "- [%s] %s (@%s): %s\n", stStatus, st.ID, assigned, st.Task)
 		}
-		b.WriteString(fmt.Sprintf("=== TEAM ACTIVE PLAN (OBSIDIAN SYNCED) ===\n%s==========================================\n\n", planB.String()))
+		b.WriteString(fmt.Sprintf("=== TEAM ACTIVE PLAN ===\n%s========================\n\n", planB.String()))
 	}
 	s.mu.RUnlock()
 	basePrompt := a.BasePrompt

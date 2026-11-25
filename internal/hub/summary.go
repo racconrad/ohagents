@@ -90,7 +90,7 @@ func (s *Server) generateChatSummaryLocked() string {
 	}
 
 	var sb strings.Builder
-	sb.WriteString("### 󰚩 Resumen de Sesión - Kitty Agents\n\n")
+	sb.WriteString("### 󰚩 Resumen de Sesión - ohagents\n\n")
 	sb.WriteString(fmt.Sprintf("**Líder Orquestador:** %s · Modelo: `%s`\n", leaderName, s.activeLeaderModel))
 	sb.WriteString(fmt.Sprintf("**Tokens de sesión:** %d", s.totalTokens))
 	if s.cfg.TokenSafeguard.MaxSessionTokens > 0 {

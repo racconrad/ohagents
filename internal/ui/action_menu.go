@@ -10,136 +10,130 @@ import (
 func actionsPicker() *picker {
 	p := &picker{
 		kind:        "actions",
-		title:       "⚡ Action Menu — Select action and press Enter",
+		title:       " Action Menu — Select action and press Enter",
 		placeholder: "Filter actions...",
 	}
 
 	p.items = []pickItem{
-		// 🚀 Orchestration & Workflows
+		//  Orchestration & Workflows
 		{
-			label:  "📋 Plan Workflow",
+			label:  " Plan Workflow",
 			detail: "Draft and coordinate a multi-agent plan with the orchestrator (/plan)",
-			group:  "🚀 Orchestration",
+			group:  " Orchestration",
 			value:  "cmd:/plan ",
 		},
 		{
-			label:  "⚡ Full Autonomous Orchestration",
+			label:  " Full Autonomous Orchestration",
 			detail: "Decompose, dispatch, and execute a multi-agent workflow (/orchestrate)",
-			group:  "🚀 Orchestration",
+			group:  " Orchestration",
 			value:  "cmd:/orchestrate ",
 		},
 		{
-			label:  "🏢 2D Virtual Office (Floor Simulation)",
+			label:  " 2D Virtual Office (Floor Simulation)",
 			detail: "Interactive spatial map with moving agents, coffee lounge, and workstations",
-			group:  "🚀 Orchestration",
+			group:  " Orchestration",
 			value:  "action:floor",
 		},
 		{
-			label:  "🏬 Classic Office (Desk Grid)",
+			label:  " Classic Office (Desk Grid)",
 			detail: "Detailed grid view of all agent desks and hallway handoffs (/office)",
-			group:  "🚀 Orchestration",
+			group:  " Orchestration",
 			value:  "action:office",
 		},
 
-		// 👥 Agents & Communication
+		//  Agents & Communication
 		{
-			label:  "💬 Direct 1:1 Chat with Agent",
+			label:  " Direct 1:1 Chat with Agent",
 			detail: "Select an agent to open an isolated private chat session (/chat)",
-			group:  "👥 Agents & Team",
+			group:  " Agents & Team",
 			value:  "action:chat",
 		},
 		{
-			label:  "👑 Switch Lead Orchestrator",
+			label:  " Switch Lead Orchestrator",
 			detail: "Change the active orchestrator leader agent (F2)",
-			group:  "👥 Agents & Team",
+			group:  " Agents & Team",
 			value:  "action:leader",
 		},
 		{
-			label:  "💻 Attach Interactive Terminal",
+			label:  " Attach Interactive Terminal",
 			detail: "Connect interactive CLI session to the selected agent (/attach)",
-			group:  "👥 Agents & Team",
+			group:  " Agents & Team",
 			value:  "action:attach",
 		},
 		{
-			label:  "🔄 Reactivate / Reset Agent",
+			label:  " Reactivate / Reset Agent",
 			detail: "Reset a failed or blocked agent back to IDLE status (/reactivate)",
-			group:  "👥 Agents & Team",
+			group:  " Agents & Team",
 			value:  "action:reactivate",
 		},
 		{
-			label:  "➕ Add New Agent",
+			label:  " Add New Agent",
 			detail: "Configure a new agent in the orchestration hub (/add)",
-			group:  "👥 Agents & Team",
+			group:  " Agents & Team",
 			value:  "action:add",
 		},
 
-		// 🧠 Models & Capabilities
+		//  Models & Capabilities
 		{
-			label:  "🧠 Change Leader Model",
+			label:  " Change Leader Model",
 			detail: "Select model for the orchestrator leader (F3 / /model)",
-			group:  "🧠 Models & Tools",
+			group:  " Models & Tools",
 			value:  "action:leader_model",
 		},
 		{
-			label:  "🔧 Change Worker Model",
+			label:  " Change Worker Model",
 			detail: "Select model for the currently highlighted worker agent (F4)",
-			group:  "🧠 Models & Tools",
+			group:  " Models & Tools",
 			value:  "action:worker_model",
 		},
 		{
-			label:  "⚡ Cycle Reasoning Effort",
+			label:  " Cycle Reasoning Effort",
 			detail: "Cycle thinking effort: auto → low → medium → high → max (F5)",
-			group:  "🧠 Models & Tools",
+			group:  " Models & Tools",
 			value:  "action:effort",
 		},
 		{
 			label:  "󰈔 Skills Palette (#skills)",
 			detail: "Browse available agent skills and inject into prompt (/skills)",
-			group:  "🧠 Models & Tools",
+			group:  " Models & Tools",
 			value:  "action:skills",
 		},
 		{
-			label:  "🔌 MCP Tools & Servers",
+			label:  " MCP Tools & Servers",
 			detail: "Inspect connected Model Context Protocol servers and schemas (/mcp)",
-			group:  "🧠 Models & Tools",
+			group:  " Models & Tools",
 			value:  "action:mcp",
 		},
 
-		// 🧹 Session & Views
+		//  Session & Views
 		{
 			label:  "󰚩 Toggle Chat Channel (Direct vs Team)",
 			detail: "Switch between 1:1 Leader conversation and global Team feed (F6)",
-			group:  "🧹 Session & Tools",
+			group:  " Session & Tools",
 			value:  "action:channel",
 		},
 		{
-			label:  "📊 Token Usage & Subscriptions",
+			label:  " Token Usage & Subscriptions",
 			detail: "Inspect token quotas, model consumption, and reset windows (View 6)",
-			group:  "🧹 Session & Tools",
+			group:  " Session & Tools",
 			value:  "action:usage",
 		},
 		{
-			label:  "🔍 Search Conversation History",
+			label:  " Search Conversation History",
 			detail: "Fuzzy search across past messages and outputs (Ctrl+F / /search)",
-			group:  "🧹 Session & Tools",
+			group:  " Session & Tools",
 			value:  "action:search",
 		},
 		{
-			label:  "📋 Copy Message / Transcript",
+			label:  " Copy Message / Transcript",
 			detail: "Select and copy past assistant messages or full transcript (Ctrl+Y)",
-			group:  "🧹 Session & Tools",
+			group:  " Session & Tools",
 			value:  "action:copy",
 		},
 		{
-			label:  "🔁 Sync Obsidian Tasks",
-			detail: "Synchronize active plan and tasks with Obsidian vault (/obsidian sync)",
-			group:  "🧹 Session & Tools",
-			value:  "cmd:/obsidian sync",
-		},
-		{
-			label:  "🧹 Clear Session Context",
+			label:  " Clear Session Context",
 			detail: "Reset conversational context and clear UI viewport (/clear)",
-			group:  "🧹 Session & Tools",
+			group:  " Session & Tools",
 			value:  "action:clear",
 		},
 	}
