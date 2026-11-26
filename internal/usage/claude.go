@@ -68,10 +68,18 @@ func claudeToken(path string) (string, error) {
 
 func claudeWindows(body map[string]json.RawMessage) []Window {
 	var out []Window
-	for _, b := range []struct{ key, label string }{{"five_hour", "5h"}, {"seven_day", "7d"}, {"seven_day_opus", "7d opus"}, {"seven_day_sonnet", "7d sonnet"}} {
+	for _, b := range []struct {
+		key, label string
+		weekly     bool
+	}{
+		{"five_hour", "5h", false},
+		{"seven_day", "7d", true},
+		{"seven_day_opus", "7d opus", true},
+		{"seven_day_sonnet", "7d sonnet", true},
+	} {
 		var bucket claudeBucket
 		if raw, ok := body[b.key]; ok && string(raw) != "null" && json.Unmarshal(raw, &bucket) == nil {
-			out = append(out, Window{Label: b.label, Percent: bucket.Utilization, ResetsAt: bucket.ResetsAt})
+			out = append(out, Window{Label: b.label, Percent: bucket.Utilization, ResetsAt: bucket.ResetsAt, Weekly: b.weekly})
 		}
 	}
 	return out

@@ -59,7 +59,8 @@ func fetchCodexAPI(authPath string) ([]Window, error) {
 	var out []Window
 	for _, w := range []*codexAPIWindow{body.RateLimit.Primary, body.RateLimit.Secondary} {
 		if w != nil {
-			out = append(out, Window{Label: windowLabel(w.LimitWindowSeconds / 60), Percent: w.UsedPercent, ResetsAt: time.Unix(w.ResetAt, 0)})
+			isWeekly := w.LimitWindowSeconds == 7*24*3600
+			out = append(out, Window{Label: windowLabel(w.LimitWindowSeconds / 60), Percent: w.UsedPercent, ResetsAt: time.Unix(w.ResetAt, 0), Weekly: isWeekly})
 		}
 	}
 	if len(out) == 0 {

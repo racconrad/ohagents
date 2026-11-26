@@ -92,7 +92,8 @@ func lastCodexLimits(path string) []Window {
 				if resets.Before(time.Now()) {
 					pct = 0 // window rolled over since the last Codex turn
 				}
-				out = append(out, Window{Label: windowLabel(w.WindowMinutes), Percent: pct, ResetsAt: resets})
+				isWeekly := w.WindowMinutes == 7*24*60
+				out = append(out, Window{Label: windowLabel(w.WindowMinutes), Percent: pct, ResetsAt: resets, Weekly: isWeekly})
 			}
 		}
 		if len(out) > 0 {
