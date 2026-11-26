@@ -31,14 +31,16 @@ go build -o bin/ohagents ./cmd/ohagents
 ./install.sh --from-source
 ```
 
-### Install (local repo or remote)
+### Install from the repository
 
 ```sh
-# From a cloned repository:
-./install.sh
+# Authenticate to GitHub if needed, then clone the private repository:
+gh auth login
+gh repo clone racconrad/ohagents
+cd ohagents
 
-# Or directly from GitHub:
-curl -fsSL https://raw.githubusercontent.com/racconrad/ohagents/main/install.sh | bash
+# Build and install from the checkout:
+./install.sh
 ```
 
 The installer compiles/installs `ohagents` into `~/.local/bin`, writes `~/.config/ohagents/agents.yaml` with the chosen providers enabled, registers the MCP server in the chosen AI clients, and runs `ohagents doctor`. Detected OpenCode is enabled as a provider and registered as an MCP client by default; use `--providers` and `--clients` to override those selections independently. Detection is informational: a detected executable is not proof of authentication, and selecting an AI client for MCP registration does not enable its provider. The installer does not send prompts or call provider APIs.
