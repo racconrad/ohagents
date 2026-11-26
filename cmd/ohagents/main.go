@@ -20,6 +20,8 @@ func main() {
 		printUsage()
 	case "init":
 		cmdInit(os.Args[2:])
+	case "providers":
+		cmdProviders(os.Args[2:])
 	case "launch":
 		cmdLaunch(os.Args[2:])
 	case "serve":
@@ -48,6 +50,8 @@ func main() {
 		cmdClear(os.Args[2:])
 	case "skills":
 		cmdSkills(os.Args[2:])
+	case "quota":
+		cmdQuota(os.Args[2:])
 	case "leader":
 		cmdLeader(os.Args[2:])
 	case "version", "--version", "-v":
@@ -68,16 +72,18 @@ Usage:
 
 Primary Commands:
   serve       Start the MCP stdio server (auto-starts/attaches to local hub)
-  mcp         MCP server & helpers: serve | config | list
+  mcp         MCP server & setup: serve | install | uninstall | clients | config | list
+  providers   List or select agent providers: list | enable | disable | set <ids>
   launch      Start local hub and open TUI dashboard
   ui          Connect TUI dashboard to a running hub (--hub <url>)
-  init        Generate agents.yaml (--global for ~/.config/ohagents/)
-  doctor      Check configured provider CLIs and tool rules
+  init        Generate agents.yaml (--global, --providers <ids>, --force, --dry-run)
+  doctor      Verify binary, hub port, MCP server, AI clients, providers, and rules (--json)
   status      Show connected agents, models, and token usage
   delegate    Dispatch a task directly to an agent from the CLI
   models      List models and efforts per provider
   skills      List discovered skills across providers
   leader      Show or switch the active orchestrator agent
+  quota       Approve quota-held tasks with token from interactive terminal: approve | status
   attach      Open an agent's native CLI in its workspace
   watch       Follow a single agent's activity stream
   panic       Halt all running tasks and clear the queue

@@ -8,9 +8,11 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/racconrad/ohagents/internal/mcp"
+	"github.com/racconrad/ohagents/internal/safefile"
 )
 
 func cmdMCP(args []string) {
@@ -23,6 +25,12 @@ func cmdMCP(args []string) {
 		cmdMCPServe(args[1:])
 	case "config":
 		cmdMCPConfig(args[1:])
+	case "install":
+		cmdMCPInstall(args[1:], false)
+	case "uninstall":
+		cmdMCPInstall(args[1:], true)
+	case "clients":
+		cmdMCPClients(args[1:])
 	case "list":
 		cmdMCPList(args[1:])
 	default:
@@ -54,6 +62,7 @@ func cmdMCPServe(args []string) {
 	defer stopSignals()
 
 	srv := mcp.NewServer(hubURL, version)
+	mcpHooks(srv, *confPath)
 	if err := srv.Serve(ctx, os.Stdin, os.Stdout); err != nil {
 		fmt.Fprintf(os.Stderr, "ohagents mcp serve error: %v\n", err)
 		os.Exit(1)
@@ -100,4 +109,78 @@ func cmdMCPConfig(args []string) {
 	fmt.Println()
 	fmt.Println("# Codex (~/.codex/config.toml):")
 	fmt.Printf("[mcp_servers.ohagents]\ncommand = %q\nargs = [%s]\n", bin, strings.Join(quotedArgs, ", "))
+}
+
+func cmdMCPInstall(args []string, uninstall bool) {
+	name := "mcp install"
+	if uninstall {
+		name = "mcp uninstall"
+	}
+	fs := flag.NewFlagSet(name, flag.ExitOnError)
+	clientsFlag := fs.String("clients", "", "Comma-separated client IDs ("+clientIDList()+"). Empty = auto-detect.")
+	confPath := fs.String("config", "", "Optional explicit path to agents.yaml to embed in MCP args")
+	binFlag := fs.String("bin", "", "Binary path to register (default: this executable)")
+	dryRun := fs.Bool("dry-run", false, "Print the files that would change without writing them")
+	_ = fs.Parse(args)
+	safefile.SetDryRun(*dryRun)
+
+	home, err := os.UserHomeDir()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "Cannot determine home directory: %v\n", err)
+		os.Exit(1)
+	}
+	selected := splitIDs(*clientsFlag)
+	known := strings.Split(clientIDList(), ",")
+	for _, id := range selected {
+		if !slices.Contains(known, id) {
+			exitOn(fmt.Errorf("unknown client %q (valid: %s)", id, clientIDList()))
+		}
+	}
+	defer printFileChanges()
+
+	if uninstall {
+		results, err := mcp.UninstallClients(home, selected)
+		for _, r := range results {
+			if r.Error != "" {
+				fmt.Fprintf(os.Stderr, "[error] %s (%s): %s\n", r.Name, r.ConfigPath, r.Error)
+			} else {
+				fmt.Printf("[removed] %s (%s)\n", r.Name, r.ConfigPath)
+			}
+		}
+		if err != nil {
+			printFileChanges()
+			os.Exit(1)
+		}
+		return
+	}
+
+	bin := *binFlag
+	if bin == "" {
+		bin = selfPath()
+	}
+	absConf := ""
+	if *confPath != "" {
+		if a, err := filepath.Abs(*confPath); err == nil {
+			absConf = a
+		} else {
+			absConf = *confPath
+		}
+	}
+
+	results, err := mcp.InstallClients(home, bin, absConf, selected, nil)
+	if len(results) == 0 {
+		fmt.Println("No supported AI clients detected. Use --clients " + clientIDList() + " or run 'ohagents mcp config'.")
+		return
+	}
+	for _, r := range results {
+		if r.Error != "" {
+			fmt.Fprintf(os.Stderr, "[error] %s (%s): %s\n", r.Name, r.ConfigPath, r.Error)
+		} else {
+			fmt.Printf("[registered] %s -> %s\n", r.Name, r.ConfigPath)
+		}
+	}
+	if err != nil {
+		printFileChanges()
+		os.Exit(1)
+	}
 }

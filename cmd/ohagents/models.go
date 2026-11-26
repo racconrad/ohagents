@@ -67,23 +67,26 @@ func effortText(m provider.ModelInfo) string {
 
 func printConfigured(out io.Writer, agent config.AgentConfig, available []provider.ModelInfo, known bool) {
 	fmt.Fprintf(out, "  configured for %s:\n", terminalText(agent.ID))
-	ids := make([]string, 0, len(available))
-	for _, m := range available {
-		ids = append(ids, m.ID)
-	}
 	for _, m := range agent.Models {
-		note := ""
-		switch {
-		case m.ID == "default":
-		case known && !slices.Contains(ids, m.ID):
-			note = "  <- not offered by this CLI"
-		case m.Effort != "":
-			if info := findModel(available, m.ID); info != nil && len(info.Efforts) > 0 && !slices.Contains(info.Efforts, m.Effort) {
-				note = "  <- effort not supported"
-			}
+		note := modelNote(m, available, known)
+		if note != "" {
+			note = "  <- " + note
 		}
 		fmt.Fprintf(out, "    %-26s tier %-6s effort %-7s%s\n", terminalText(m.ID), m.Tier, orDash(m.Effort), note)
 	}
+}
+
+// modelNote says what is wrong with a configured model against what the CLI offers, or "".
+func modelNote(m config.ModelConfig, available []provider.ModelInfo, known bool) string {
+	info := findModel(available, m.ID)
+	switch {
+	case m.ID == "default":
+	case known && info == nil:
+		return "not offered by this CLI"
+	case m.Effort != "" && info != nil && len(info.Efforts) > 0 && !slices.Contains(info.Efforts, m.Effort):
+		return "effort not supported"
+	}
+	return ""
 }
 
 func findModel(models []provider.ModelInfo, id string) *provider.ModelInfo {

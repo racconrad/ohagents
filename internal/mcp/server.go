@@ -18,6 +18,8 @@ type Server struct {
 	version string
 	client  *http.Client
 	writeMu sync.Mutex
+	Models  Hook // backs list_models; nil reports the tool as unavailable
+	Doctor  Hook // backs doctor; nil reports the tool as unavailable
 }
 
 // NewServer creates an MCP server backed by the local ohagents HTTP hub.
@@ -113,7 +115,7 @@ func (s *Server) handleLine(ctx context.Context, raw []byte, out io.Writer) {
 				"name":    "ohagents",
 				"version": s.version,
 			},
-			"instructions": "Use ohagents to orchestrate, organize, and manage multiple AI agents natively. Call list_agents first to see available agents, models, rules, and tools; run_task or run_parallel to delegate work; manage_agent and manage_rules to configure agents, general rules, and tool rules.",
+			"instructions": "Use ohagents to orchestrate, organize, and manage multiple AI agents natively. Call list_agents first to see available agents, models, rules, and tools; run_task or run_parallel to delegate work (wait=false returns task IDs); wait_tasks, peek_task, and get_task to follow it; pass a result's session_id back to resume; manage_agent and manage_rules to configure agents, general rules, and tool rules.",
 		}
 	case "ping":
 		resp.Result = map[string]any{}
@@ -140,4 +142,36 @@ func (s *Server) writeResponse(out io.Writer, resp rpcResponse) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	_, _ = out.Write(append(data, '\n'))
+}
+
+// SelfCheck runs an in-process MCP initialize + tools/list handshake without network calls.
+func SelfCheck(version string) (int, error) {
+	s := NewServer("http://127.0.0.1:9099", version)
+	in := strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2024-11-05"}}` + "\n" +
+		`{"jsonrpc":"2.0","id":2,"method":"tools/list"}` + "\n")
+	var out strings.Builder
+	if err := s.Serve(context.Background(), in, &out); err != nil {
+		return 0, err
+	}
+	lines := strings.Split(strings.TrimSpace(out.String()), "\n")
+	if len(lines) != 2 {
+		return 0, fmt.Errorf("expected 2 MCP responses, got %d", len(lines))
+	}
+	var initResp rpcResponse
+	if err := json.Unmarshal([]byte(lines[0]), &initResp); err != nil || initResp.Error != nil {
+		return 0, fmt.Errorf("initialize failed: %v %+v", err, initResp.Error)
+	}
+	var listResp struct {
+		Result struct {
+			Tools []toolDefinition `json:"tools"`
+		} `json:"result"`
+		Error *rpcError `json:"error"`
+	}
+	if err := json.Unmarshal([]byte(lines[1]), &listResp); err != nil || listResp.Error != nil {
+		return 0, fmt.Errorf("tools/list failed: %v %+v", err, listResp.Error)
+	}
+	if len(listResp.Result.Tools) == 0 {
+		return 0, fmt.Errorf("MCP server exposed 0 tools")
+	}
+	return len(listResp.Result.Tools), nil
 }
