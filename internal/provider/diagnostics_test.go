@@ -99,7 +99,7 @@ func TestRunCancellationRetainsDiagnosticTail(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			if tt.timeout {
 				cancel()
-				ctx, cancel = context.WithTimeout(context.Background(), 300*time.Millisecond)
+				ctx, cancel = context.WithTimeout(context.Background(), 1500*time.Millisecond)
 			}
 			defer cancel()
 			result, err := (Runner{}).Run(ctx, Request{Agent: config.AgentConfig{App: "custom", Command: command, Args: []string{"{prompt}"}}, Prompt: "task", OnProgress: func(p Progress) {

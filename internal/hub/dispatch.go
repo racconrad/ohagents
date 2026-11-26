@@ -65,7 +65,7 @@ func (s *Server) eligibleFor(a config.AgentConfig, readOnly bool) bool {
 func (s *Server) eligibleForExcluding(a config.AgentConfig, readOnly bool, excludeID string) bool {
 	return a.IsEnabled() && s.busyReasonExcluding(a, readOnly, excludeID) == "" && s.check(a) == nil
 }
-func (s *Server) route(prompt string, comp router.Complexity, reserve int64, model, requiredWorkspace, target, role, excludeID, avoid string) (config.AgentConfig, string, string, error) {
+func (s *Server) route(prompt string, comp router.Complexity, reserve int64, model, requiredWorkspace, target, role, excludeID, avoid string, readOnly bool) (config.AgentConfig, string, string, error) {
 	cfg := *s.cfg
 	cfg.Agents = append([]config.AgentConfig(nil), s.cfg.Agents...)
 	for i := range cfg.Agents {
@@ -80,10 +80,10 @@ func (s *Server) route(prompt string, comp router.Complexity, reserve int64, mod
 		prompt = "@" + target + " " + prompt
 	}
 	return router.SelectWorkerFor(&cfg, prompt, comp, model, func(a config.AgentConfig) bool {
-		if target == "" && (s.agentStates[a.ID].Status == "ERROR" || a.ID == avoid || s.unavailableReason(a) != "") {
+		if target == "" && (s.agentStates[a.ID].Status == "ERROR" || a.ID == avoid || s.unavailableReason(a) != "" || s.quotaBlockedReason(a, "") != "") {
 			return false
 		}
-		return (role == "" || strings.EqualFold(a.Kind, role)) && s.eligibleForExcluding(a, false, excludeID) && s.budgetAvailable(a, reserve) && (requiredWorkspace == "" || s.workspace(a) == requiredWorkspace)
+		return (role == "" || strings.EqualFold(a.Kind, role)) && s.eligibleForExcluding(a, readOnly, excludeID) && s.budgetAvailable(a, reserve) && (requiredWorkspace == "" || s.workspace(a) == requiredWorkspace)
 	})
 }
 func (s *Server) Dispatch(ctx context.Context, req DelegateRequest) (*TaskRecord, error) {
@@ -130,20 +130,26 @@ func (s *Server) dispatchLocked(req DelegateRequest) (*TaskRecord, error) {
 	reason := "explicit agent selection"
 	if !req.planOnly {
 		var err error
-		a, model, reason, err = s.route(routingTask, comp, reserve, req.Model, req.requiredWorkspace, req.To, req.role, req.From, req.avoid)
+		a, model, reason, err = s.route(routingTask, comp, reserve, req.Model, req.requiredWorkspace, req.To, req.role, req.From, req.avoid, req.worktree != "")
 		if err != nil && req.role != "" { // unknown or busy role: fall back to any worker
-			a, model, reason, err = s.route(routingTask, comp, reserve, req.Model, req.requiredWorkspace, req.To, "", req.From, req.avoid)
+			a, model, reason, err = s.route(routingTask, comp, reserve, req.Model, req.requiredWorkspace, req.To, "", req.From, req.avoid, req.worktree != "")
 		}
 		if err != nil {
+			if why := s.anyQuotaBlockedReason(); why != "" {
+				return nil, quotaBlockedError{reason: why}
+			}
 			if why := s.anyBusyReason(); why != "" {
 				err = fmt.Errorf("%w: %s (%v)", errBusy, why, err)
 			}
 			return nil, err
 		}
 		ok = true
-	} else if why := s.unavailableReason(a); !ok || why != "" || a.ID == req.avoid {
+	} else if why := s.unavailableReason(a); !ok || why != "" || a.ID == req.avoid || s.quotaBlockedReason(a, req.taskID) != "" {
+		if qwhy := s.quotaBlockedReason(a, req.taskID); qwhy != "" && why == "" {
+			why = qwhy
+		}
 		// Read-only turns (chat, planning) move to any available agent when the principal cannot answer.
-		sub, subModel, _, err := s.route(routingTask, comp, reserve, "", "", "", "", req.From, req.avoid)
+		sub, subModel, _, err := s.route(routingTask, comp, reserve, "", "", "", "", req.From, req.avoid, false)
 		if err == nil {
 			if ok {
 				if why == "" {
@@ -152,6 +158,8 @@ func (s *Server) dispatchLocked(req DelegateRequest) (*TaskRecord, error) {
 				s.message("orchestrator", s.activeLeaderID, fmt.Sprintf("󰁔 %s is unavailable (%s); %s answers instead", a.ID, why, sub.ID))
 			}
 			a, model, reason, ok = sub, subModel, "substitute for unavailable "+req.To, true
+		} else if qwhy := s.quotaBlockedReason(a, req.taskID); qwhy != "" {
+			return nil, quotaBlockedError{reason: qwhy}
 		}
 	}
 	if !ok {
@@ -160,7 +168,8 @@ func (s *Server) dispatchLocked(req DelegateRequest) (*TaskRecord, error) {
 	if req.requiredWorkspace != "" && s.workspace(a) != req.requiredWorkspace {
 		return nil, fmt.Errorf("dependency requires the same workspace; merge changes explicitly first")
 	}
-	readOnly := req.planOnly || req.kind == "chat"
+	// An isolated worktree cannot collide with edits in the agent's folder.
+	readOnly := req.planOnly || req.kind == "chat" || req.worktree != ""
 	if !s.eligibleForExcluding(a, readOnly, req.From) {
 		if why := s.busyReasonExcluding(a, readOnly, req.From); why != "" {
 			return nil, fmt.Errorf("%w: %s", errBusy, why)
@@ -182,17 +191,18 @@ func (s *Server) dispatchLocked(req DelegateRequest) (*TaskRecord, error) {
 			working++
 		}
 	}
-	max := s.cfg.Orchestrator.MaxParallel
-	if max < 1 {
-		max = 1
+	if working >= s.cfg.MaxConcurrent() {
+		return nil, fmt.Errorf("%w: concurrent task limit (%d) reached", errBusy, s.cfg.MaxConcurrent())
 	}
-	if working >= max {
-		return nil, fmt.Errorf("%w: parallel task limit reached", errBusy)
+	if err := checkResume(a, req); err != nil {
+		return nil, err
 	}
-	if fixed := s.effortOverride[a.ID]; fixed != "" {
-		a = a.WithEffortValue(model, fixed)
-	} else {
-		a = a.WithEffort(model, string(comp))
+	if why := s.quotaBlockedReason(a, req.taskID); why != "" {
+		return nil, quotaBlockedError{reason: why}
+	}
+	a, err = s.taskEffort(a, model, comp, req)
+	if err != nil {
+		return nil, err
 	}
 	if !req.planOnly {
 		if augmentedTask, loadedSkills := s.injectSkills(req.Task); len(loadedSkills) > 0 {
@@ -204,9 +214,14 @@ func (s *Server) dispatchLocked(req DelegateRequest) (*TaskRecord, error) {
 	if kind == "" {
 		kind = "task"
 	}
-	record := TaskRecord{Kind: kind, ProcessState: "starting", LastActivityAt: time.Now(), ID: fmt.Sprintf("task-%d", time.Now().UnixNano()), From: req.From, To: a.ID, Task: req.Task, Model: model, Complexity: comp, Effort: a.EffortOf(model), Skills: req.Skills, RoutingReason: reason, Status: "running", CreatedAt: time.Now(), ReservedTokens: reserve}
-	s.tasks = append(s.tasks, record)
-	index := len(s.tasks) - 1
+	record := TaskRecord{Kind: kind, ProcessState: "starting", LastActivityAt: time.Now(), ID: newTaskID(), From: req.From, To: a.ID, Task: req.Task, Model: model, Complexity: comp, Effort: a.EffortOf(model), Skills: req.Skills, RoutingReason: reason, Status: "running", CreatedAt: time.Now(), ReservedTokens: reserve, Worktree: req.worktree, WorktreeBranch: req.branch}
+	s.placeRecord(&record, req.taskID)
+	if s.quotaApprovals != nil {
+		if req.taskID != "" {
+			delete(s.quotaApprovals, req.taskID)
+		}
+		delete(s.quotaApprovals, record.ID)
+	}
 	s.reservedTokens += reserve
 	s.agentReserved[a.ID] += reserve
 	st := s.agentStates[a.ID]
@@ -233,7 +248,7 @@ func (s *Server) dispatchLocked(req DelegateRequest) (*TaskRecord, error) {
 	if req.full {
 		a.Capabilities = "full"
 	}
-	go func() { defer s.wg.Done(); defer cancel(); s.execute(ctx, index, a, req, model, reserve) }()
+	go func() { defer s.wg.Done(); defer cancel(); s.execute(ctx, record.ID, a, req, model, reserve) }()
 	return &record, nil
 }
 

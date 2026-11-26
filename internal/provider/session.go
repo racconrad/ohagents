@@ -29,3 +29,13 @@ func (codexDriver) Resume(args []string, id string) []string {
 func (agyDriver) Resume(args []string, id string) []string {
 	return append(append([]string(nil), args...), "--conversation", id)
 }
+
+// CanResume reports whether the app's driver can continue a provider session.
+func CanResume(app string) bool {
+	driver, err := GetDriver(app)
+	if err != nil {
+		return false
+	}
+	_, ok := driver.(Resumer)
+	return ok
+}

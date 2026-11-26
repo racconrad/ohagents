@@ -8,11 +8,11 @@ import (
 	"unicode/utf8"
 )
 
-func (s *Server) progress(index int, id string, p provider.Progress) {
+func (s *Server) progress(taskID, id string, p provider.Progress) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	record := &s.tasks[index]
-	if record.Status != "running" {
+	record := s.taskRecord(taskID)
+	if record == nil || record.Status != "running" {
 		return
 	}
 	st := s.agentStates[id]
@@ -58,6 +58,9 @@ func (s *Server) cancelTask(id string) error {
 	defer s.mu.Unlock()
 	cancel, ok := s.runs[id]
 	if !ok {
+		if s.cancelQueuedTask(id) {
+			return nil
+		}
 		return fmt.Errorf("task is not running")
 	}
 	for i := range s.tasks {

@@ -17,7 +17,7 @@ import (
 
 func NewServer(cfg *config.Config) *Server {
 	ctx, cancel := context.WithCancel(context.Background())
-	s := &Server{cfg: cfg, agentStates: make(map[string]*AgentState), tasks: []TaskRecord{}, chatHistory: []ChatMessage{}, agentReserved: map[string]int64{}, agentUnverified: map[string]int64{}, runs: map[string]context.CancelFunc{}, runner: provider.Runner{}, check: provider.Check, ctx: ctx, cancel: cancel, usage: usage.NewCache(), memory: memory.Open(cfg.Project.Root), attached: map[string]time.Time{}, effortOverride: map[string]string{}, mode: modePlan, tokensByModel: make(map[string]int64), tokensBySkill: make(map[string]int64), idleTimeout: defaultIdleTimeout}
+	s := &Server{cfg: cfg, agentStates: make(map[string]*AgentState), tasks: []TaskRecord{}, chatHistory: []ChatMessage{}, agentReserved: map[string]int64{}, agentUnverified: map[string]int64{}, runs: map[string]context.CancelFunc{}, runner: provider.Runner{}, check: provider.Check, ctx: ctx, cancel: cancel, usage: usage.NewCache(), memory: memory.Open(cfg.Project.Root), attached: map[string]time.Time{}, effortOverride: map[string]string{}, mode: modePlan, tokensByModel: make(map[string]int64), tokensBySkill: make(map[string]int64), idleTimeout: defaultIdleTimeout, quotaApprovals: make(map[string]string)}
 	for _, a := range cfg.Agents {
 		s.agentStates[a.ID] = newAgentState(a)
 		if a.Role == "leader" {
@@ -40,14 +40,14 @@ func NewServer(cfg *config.Config) *Server {
 			st.Role = "leader"
 		}
 	}
-	s.wg.Add(1)
-	go s.queueLoop()
-	s.wg.Add(1)
-	go s.persistLoop()
 	s.loadMainChatHistory()
 	s.loadProviderSessions()
 	s.loadRuntimeState()
 	s.message("system", s.activeLeaderID, "Ready. CLI readiness is not authentication; provider errors are shown with each task.")
+	s.wg.Add(1)
+	go s.queueLoop()
+	s.wg.Add(1)
+	go s.persistLoop()
 	return s
 }
 func (s *Server) resolveAgentID(id string) string {
@@ -92,6 +92,7 @@ func (s *Server) messageWithChannel(sender, id, text, channel string) {
 	s.markDirty()
 	s.chatHistory = append(s.chatHistory, ChatMessage{Kind: "telemetry", ID: fmt.Sprintf("msg-%d", time.Now().UnixNano()), Sender: sender, AgentID: id, Text: text, CreatedAt: time.Now(), Channel: channel})
 }
+
 // Handler returns the hub HTTP handler for in-process servers and tests.
 func (s *Server) Handler() http.Handler { return s.handler() }
 
@@ -116,6 +117,8 @@ func (s *Server) handler() http.Handler {
 	mux.HandleFunc("/agents/session", s.handleAgentSession)
 	mux.HandleFunc("/tasks/cancel", s.handleTaskCancel)
 	mux.HandleFunc("/tasks/wait", s.handleTaskWait)
+	mux.HandleFunc("/tasks/peek", s.handleTaskPeek)
+	mux.HandleFunc("/tasks/cleanup", s.handleTasksCleanup)
 	mux.HandleFunc("/agents/configure", s.handleAgentConfigure)
 	mux.HandleFunc("/agents/add", s.handleAgentAdd)
 	mux.HandleFunc("/agents/reset", s.handleAgentReset)
@@ -125,12 +128,17 @@ func (s *Server) handler() http.Handler {
 	mux.HandleFunc("/mcp", s.handleMCP)
 	mux.HandleFunc("/mcp/refresh", s.handleMCPRefresh)
 	mux.HandleFunc("/worktrees/diff", s.handleWorktreeDiff)
+	mux.HandleFunc("/quota/approve", s.handleQuotaApprove)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Origin") != "" {
 			http.Error(w, "browser origins are not allowed", http.StatusForbidden)
 			return
 		}
-		r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+		limit := int64(64 << 10)
+		if r.URL.Path == "/delegate" {
+			limit = 2 << 20 // room for a 1 MiB task_file prompt after JSON escaping
+		}
+		r.Body = http.MaxBytesReader(w, r.Body, limit)
 		mux.ServeHTTP(w, r)
 	})
 }
@@ -266,7 +274,7 @@ func (s *Server) panicStop() {
 	s.runs = map[string]context.CancelFunc{}
 
 	for i := range s.tasks {
-		if s.tasks[i].Status == "running" {
+		if s.tasks[i].Status == "running" || s.tasks[i].Status == "queued" {
 			s.tasks[i].Status = "canceled"
 			s.tasks[i].Error = "Panic stop triggered"
 			s.tasks[i].CompletedAt = time.Now()

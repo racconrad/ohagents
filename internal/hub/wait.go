@@ -19,6 +19,9 @@ func (s *Server) handleTaskWait(w http.ResponseWriter, r *http.Request) {
 	if secs, err := strconv.Atoi(r.URL.Query().Get("timeout")); err == nil && secs > 0 {
 		wait = min(time.Duration(secs)*time.Second, maxWait)
 	}
+	// The server-wide WriteTimeout is shorter than a wait and would drop the reply.
+	_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(wait + 10*time.Second))
+	full := r.URL.Query().Get("full") == "1"
 	deadline := time.NewTimer(wait)
 	defer deadline.Stop()
 	ticker := time.NewTicker(50 * time.Millisecond)
@@ -34,7 +37,10 @@ func (s *Server) handleTaskWait(w http.ResponseWriter, r *http.Request) {
 			status = http.StatusOK
 		}
 		if done || !s.waiting(r, deadline, ticker) {
-			rec.Output, rec.Stdout, rec.Stderr, rec.LiveOutput = clipOutput(rec.Output), "", "", ""
+			if !full {
+				rec.Output, rec.Stdout, rec.Stderr = clipOutput(rec.Output), "", ""
+			}
+			rec.LiveOutput = ""
 			writeJSON(w, status, rec)
 			return
 		}

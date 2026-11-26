@@ -83,6 +83,10 @@ type TaskRecord struct {
 	LiveOutput     string            `json:"live_output"`
 	CompletedAt    time.Time         `json:"completed_at"`
 	Canceled       bool              `json:"canceled"`
+	SessionID      string            `json:"session_id,omitempty"`      // provider session to pass back as session_id to resume
+	FilesChanged   []string          `json:"files_changed,omitempty"`   // git status entries the run added, changed or cleared
+	Worktree       string            `json:"worktree,omitempty"`        // isolated git worktree the task ran in
+	WorktreeBranch string            `json:"worktree_branch,omitempty"` // branch checked out in Worktree
 }
 type WorktreeInfo struct {
 	Path   string   `json:"path"`
@@ -110,6 +114,12 @@ type DelegateRequest struct {
 	Cwd               string            `json:"cwd,omitempty"`
 	Skills            []string          `json:"skills,omitempty"`
 	Raw               bool              `json:"raw"`
+	SessionID         string            `json:"session_id,omitempty"` // provider session to resume; needs an explicit agent
+	Effort            string            `json:"effort,omitempty"`     // reasoning effort for this task only; auto keeps the agent default
+	Isolation         string            `json:"isolation,omitempty"`  // "worktree" runs the task in a temporary git worktree
+	Queue             bool              `json:"queue,omitempty"`      // wait in the queue instead of failing when agents are busy
+	taskID            string            // record created when the request was queued
+	worktree, branch  string
 	planOnly          bool
 	internal          bool
 	kind              string
@@ -153,6 +163,7 @@ type Server struct {
 	sessions                                      providerSessions
 	persist                                       persistState
 	idleTimeout                                   time.Duration
+	quotaApprovals                                map[string]string
 	attached                                      map[string]time.Time // agent id -> lease end of an interactive session
 	queue                                         []DelegateRequest
 	inbox                                         []string // chat messages that wait for the running orchestration

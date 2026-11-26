@@ -170,7 +170,10 @@ func (s *Server) handleTasksList(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "task not found", http.StatusNotFound)
 			return
 		}
-		rec.Output, rec.Stdout, rec.Stderr, rec.LiveOutput = clipOutput(rec.Output), "", "", clipOutput(rec.LiveOutput)
+		if r.URL.Query().Get("full") != "1" { // full=1 lets the MCP server truncate and count what it drops
+			rec.Output, rec.Stdout, rec.Stderr = clipOutput(rec.Output), "", ""
+		}
+		rec.LiveOutput = clipOutput(rec.LiveOutput)
 		writeJSON(w, http.StatusOK, rec)
 		return
 	}

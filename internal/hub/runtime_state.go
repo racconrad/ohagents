@@ -26,11 +26,15 @@ type savedRequest struct {
 	RoutingTask       string `json:"routing_task,omitempty"`
 	Role              string `json:"role,omitempty"`
 	Full              bool   `json:"full,omitempty"`
+	TaskID            string `json:"task_id,omitempty"`
+	Worktree          string `json:"worktree,omitempty"`
+	Branch            string `json:"branch,omitempty"`
 }
 
 func (r savedRequest) request() DelegateRequest {
 	d := r.DelegateRequest
 	d.planOnly, d.internal, d.kind, d.requiredWorkspace, d.routingTask, d.role, d.full = r.PlanOnly, r.Internal, r.Kind, r.RequiredWorkspace, r.RoutingTask, r.Role, r.Full
+	d.taskID, d.worktree, d.branch = r.TaskID, r.Worktree, r.Branch
 	return d
 }
 
@@ -60,7 +64,7 @@ func (s *Server) runtimeSnapshotLocked() runtimeFile {
 		rf.Tasks = append(rf.Tasks, t)
 	}
 	for _, r := range s.queue {
-		rf.Queue = append(rf.Queue, savedRequest{r, r.planOnly, r.internal, r.kind, r.requiredWorkspace, r.routingTask, r.role, r.full})
+		rf.Queue = append(rf.Queue, savedRequest{r, r.planOnly, r.internal, r.kind, r.requiredWorkspace, r.routingTask, r.role, r.full, r.taskID, r.worktree, r.branch})
 	}
 	if q := s.pendingQuestion; q != nil {
 		rf.Question = &savedQuestion{q.prompt, q.execute, q.q}

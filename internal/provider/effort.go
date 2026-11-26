@@ -1,6 +1,10 @@
 package provider
 
-import "github.com/racconrad/ohagents/internal/config"
+import (
+	"strings"
+
+	"github.com/racconrad/ohagents/internal/config"
+)
 
 // effortArgs returns the CLI flags for the reasoning effort configured on the chosen model.
 // Claude takes --effort, Codex a config override, and agy none.
@@ -18,4 +22,13 @@ func effortArgs(agent config.AgentConfig, model, app string) []string {
 		return []string{"--effort", m.Effort}
 	}
 	return nil
+}
+
+// SupportsEffort reports whether the app's CLI takes a reasoning-effort flag.
+func SupportsEffort(app string) bool {
+	switch strings.ToLower(strings.TrimSpace(app)) {
+	case "claude", "codex":
+		return true
+	}
+	return false
 }

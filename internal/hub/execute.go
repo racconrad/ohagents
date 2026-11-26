@@ -10,9 +10,12 @@ import (
 	"time"
 )
 
-func (s *Server) execute(ctx context.Context, index int, a config.AgentConfig, req DelegateRequest, model string, reserve int64) {
+func (s *Server) execute(ctx context.Context, id string, a config.AgentConfig, req DelegateRequest, model string, reserve int64) {
 	if req.Cwd != "" {
 		a.Cwd = req.Cwd
+	}
+	if req.worktree != "" {
+		a.Worktree = "" // the isolated checkout in req.Cwd wins over the agent's own worktree
 	}
 	if a.Env == nil {
 		a.Env = map[string]string{}
@@ -26,10 +29,24 @@ func (s *Server) execute(ctx context.Context, index int, a config.AgentConfig, r
 	if a.Env["AGENT_ID"] == "" {
 		a.Env["AGENT_ID"] = a.ID
 	}
-	result, err := s.runWithSession(ctx, a, req, model, provider.Request{Agent: a, Prompt: s.taskPrompt(a, req), Model: model, Root: s.cfg.Project.Root, PlanOnly: req.planOnly, IdleTimeout: s.idleTimeout, OnProgress: func(p provider.Progress) { s.progress(index, a.ID, p) }})
+	tracked := sessionScope(req) == "task"
+	var before map[string]bool
+	if tracked {
+		before = gitStatus(s.workspace(a))
+	}
+	result, err := s.runWithSession(ctx, a, req, model, provider.Request{Agent: a, Prompt: s.taskPrompt(a, req), Model: model, Root: s.cfg.Project.Root, PlanOnly: req.planOnly, IdleTimeout: s.idleTimeout, OnProgress: func(p provider.Progress) { s.progress(id, a.ID, p) }})
+	var changed []string
+	if before != nil {
+		changed = changedFiles(before, gitStatus(s.workspace(a)))
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	record := &s.tasks[index]
+	record := s.taskRecord(id)
+	if record == nil { // never expected: cleanup skips running tasks
+		record = &TaskRecord{ID: id, CreatedAt: time.Now()}
+	}
+	record.SessionID = result.SessionID
+	record.FilesChanged = changed
 	delete(s.runs, record.ID)
 	s.stream.publish(StreamEvent{TaskID: record.ID, AgentID: a.ID, Done: true})
 	record.Command = result.Command

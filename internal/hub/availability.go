@@ -123,7 +123,7 @@ func (s *Server) failover(failed TaskRecord, req DelegateRequest, kind failureKi
 		return nil, nil
 	}
 	next := req
-	next.To, next.Model, next.avoid, next.attempt = "", "", failed.To, req.attempt+1
+	next.To, next.Model, next.avoid, next.attempt, next.SessionID, next.taskID = "", "", failed.To, req.attempt+1, "", "" // a session belongs to the failed provider
 	if next.routingTask == "" {
 		next.routingTask = req.Task // the failure note mentions @agent, which the router would read as a target
 	}

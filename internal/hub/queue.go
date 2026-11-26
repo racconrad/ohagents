@@ -45,7 +45,7 @@ func (s *Server) anyBusyReason() string {
 // dispatchOrQueue starts the task, or holds it in order until the agents or folder free up.
 func (s *Server) dispatchOrQueue(req DelegateRequest) error {
 	_, err := s.dispatchLocked(req)
-	if !errors.Is(err, errBusy) {
+	if !errors.Is(err, errBusy) && !isQuotaBlocked(err) {
 		return err
 	}
 	if len(s.queue) >= maxQueue {
@@ -56,24 +56,33 @@ func (s *Server) dispatchOrQueue(req DelegateRequest) error {
 	return nil
 }
 
-// drainQueue starts waiting tasks in order; the first one that is still blocked keeps the rest behind it.
+// drainQueue starts waiting tasks, allowing eligible tasks to proceed even if an earlier task is held by quota.
 func (s *Server) drainQueue() {
 	if s.ctx.Err() != nil { // queued tasks must survive a shutdown, not be dropped by it
 		return
 	}
-	for len(s.queue) > 0 {
-		_, err := s.dispatchLocked(s.queue[0])
-		if errors.Is(err, errBusy) {
-			return
-		}
-		task := s.queue[0].Task
-		s.queue = s.queue[1:]
-		if err != nil {
-			s.message("orchestrator", s.activeLeaderID, "Queued task dropped: "+err.Error())
+	var remaining []DelegateRequest
+	for _, req := range s.queue {
+		_, err := s.dispatchLocked(req)
+		if err == nil {
+			s.message("orchestrator", s.activeLeaderID, "Started queued task: "+clipTask(req.Task))
 			continue
 		}
-		s.message("orchestrator", s.activeLeaderID, "Started queued task: "+clipTask(task))
+		if errors.Is(err, errBusy) || isQuotaBlocked(err) {
+			if req.taskID != "" {
+				if r := s.taskRecord(req.taskID); r != nil && r.Status == "queued" {
+					if isQuotaBlocked(err) {
+						r.RoutingReason = "queued: " + quotaReasonText(err)
+					}
+				}
+			}
+			remaining = append(remaining, req)
+			continue
+		}
+		s.finishQueued(req.taskID, "failed", err.Error())
+		s.message("orchestrator", s.activeLeaderID, "Queued task dropped: "+err.Error())
 	}
+	s.queue = remaining
 }
 
 type QueuedTask struct {
@@ -106,6 +115,10 @@ func (s *Server) cancelQueued(index int) bool {
 	if index < 0 || index >= len(s.queue) {
 		return false
 	}
+	if s.quotaApprovals != nil && s.queue[index].taskID != "" {
+		delete(s.quotaApprovals, s.queue[index].taskID)
+	}
+	s.finishQueued(s.queue[index].taskID, "canceled", "Canceled by user")
 	s.queue = append(s.queue[:index], s.queue[index+1:]...)
 	return true
 }

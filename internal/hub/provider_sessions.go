@@ -51,6 +51,10 @@ func providerSessionsPath(projectRoot string) string {
 // A failed resume is retried once as a fresh run.
 func (s *Server) runWithSession(ctx context.Context, a config.AgentConfig, req DelegateRequest, model string, pr provider.Request) (provider.Result, error) {
 	scope := sessionScope(req)
+	if req.SessionID != "" { // the caller picked the session: no silent fresh retry, no change to the stored one
+		pr.SessionID = req.SessionID
+		return s.runner.Run(ctx, pr)
+	}
 	if scope == "" {
 		return s.runner.Run(ctx, pr)
 	}

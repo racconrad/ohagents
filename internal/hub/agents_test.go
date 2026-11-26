@@ -66,7 +66,16 @@ func TestSkillMessageEmbedsSkillAndTargetsMention(t *testing.T) {
 		prompts <- r.Agent.ID + "|" + r.Prompt
 		return provider.Result{Output: "ok", UsageKnown: true}, nil
 	})
-	if skills := s.discoverSkills(); len(skills) != 1 || skills[0].Name != "tidy" || skills[0].Description != "Clean up code" {
+	projectSkillDir := filepath.Join(s.cfg.Project.Root, ".skills", "ohagents")
+	if err := os.MkdirAll(projectSkillDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	projectSkill := "---\nname: ohagents\ndescription: Coordinate ohagents work\n---\nCheck quota before dispatch.\n"
+	if err := os.WriteFile(filepath.Join(projectSkillDir, "SKILL.md"), []byte(projectSkill), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	skills := s.discoverSkills()
+	if len(skills) != 2 || skills[0].Name != "ohagents" || skills[0].Description != "Coordinate ohagents work" || skills[1].Name != "tidy" || skills[1].Description != "Clean up code" {
 		t.Fatalf("skill not discovered: %+v", skills)
 	}
 	if err := s.startChat("/tidy @codex the parser"); err != nil {

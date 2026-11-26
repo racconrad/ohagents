@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"github.com/racconrad/ohagents/internal/config"
 	"net/http"
+	"path/filepath"
 	"strings"
 )
 
@@ -143,12 +144,42 @@ func (s *Server) handleDelegate(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusAccepted, record)
 		return
 	}
-	record, err := s.Dispatch(r.Context(), req)
+	if err := s.isolate(&req); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	record, err := s.DispatchQueued(r.Context(), req)
 	if err != nil {
+		if req.worktree != "" {
+			_ = removeWorktree(req.worktree, req.branch)
+		}
 		http.Error(w, err.Error(), http.StatusConflict)
 		return
 	}
 	writeJSON(w, http.StatusAccepted, record)
+}
+
+// isolate gives a request with isolation "worktree" its own temporary git worktree as working directory.
+func (s *Server) isolate(req *DelegateRequest) error {
+	switch req.Isolation {
+	case "":
+		return nil
+	case "worktree":
+	default:
+		return fmt.Errorf("unknown isolation %q (use worktree)", req.Isolation)
+	}
+	base := req.Cwd
+	if base == "" {
+		base = s.projectRoot()
+	} else if !filepath.IsAbs(base) {
+		base = filepath.Join(s.projectRoot(), base)
+	}
+	path, branch, cwd, err := createWorktree(base)
+	if err != nil {
+		return err
+	}
+	req.Cwd, req.worktree, req.branch = cwd, path, branch
+	return nil
 }
 func (s *Server) handleChat(w http.ResponseWriter, r *http.Request) {
 	if !post(w, r) {
@@ -272,5 +303,3 @@ func (s *Server) handleWorktreeDiff(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, map[string]string{"path": path, "diff": diff})
 }
-
-
