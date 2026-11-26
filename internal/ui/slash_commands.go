@@ -312,7 +312,7 @@ func (m *DashboardModel) handleSlashCommand(input string) (bool, tea.Cmd) {
 		m.notice = fmt.Sprintf("Leader: %s · Tasks: %d · Tokens: %d/%d", m.activeLeaderID, len(m.tasks), m.totalTokens, m.maxTokens)
 		return true, nil
 	case "/version":
-		m.notice = "ohagents version 0.5.0"
+		m.notice = "ohagents version 0.6.0"
 		return true, nil
 	case "/palette":
 		m.palettePicker()
