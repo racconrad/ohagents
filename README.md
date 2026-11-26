@@ -99,7 +99,7 @@ bin/ohagents serve --config agents.yaml
 
 `ohagents serve` automatically connects to an existing local hub (or starts one on `127.0.0.1:9099`), so you can open `ohagents ui` in any terminal at any time to watch live agent activity, streaming output, and office view while your native AI orchestrates via MCP.
 
-The reusable [ohagents skill](.skills/ohagents/SKILL.md) documents safe agent dispatch, quota handling, and token-free verification rules.
+The reusable [ohagents skill](.skills/ohagents/SKILL.md) documents safe agent dispatch, quota handling, and token-free verification rules. In an ohagents chat, invoke it explicitly with `#ohagents`; list discovered skills with `ohagents skills`.
 
 #### MCP Tools
 
@@ -224,7 +224,7 @@ When a dispatch is held by the weekly quota reserve:
 
 1. **Queued State**: The task is kept in the hub queue with status `queued`, a task ID supplied by the running hub, and a clear routing reason. The following is a format example; the ID and percentages are illustrative, not captured output:
    ```
-   queued: weekly quota reserve: claude remaining 7.5% < 10.0% (approval required: ohagents quota approve task-94182)
+   queued: weekly quota reserve: claude remaining <remaining>% < 10.0% (approval required: ohagents quota approve <task-id>)
    ```
 2. **Terminal Approval**: Run the approval command from an interactive controlling terminal:
    ```sh
