@@ -33,6 +33,9 @@ archives:
       - README.md
       - LICENSE
       - agents.yaml
+      - AGENTS.md
+      - src: .skills/ohagents/SKILL.md
+        dst: .skills/ohagents
 
 checksum:
   name_template: 'checksums.txt'
