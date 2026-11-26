@@ -84,22 +84,30 @@ func scalarValue(mapping *yaml.Node, key string) string {
 	return ""
 }
 
-func editYAML(path string, mutate func(root *yaml.Node) error) error {
+func readYAMLDoc(path string) (*yaml.Node, error) {
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	var doc yaml.Node
 	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return fmt.Errorf("parse %s: %w", path, err)
+		return nil, fmt.Errorf("parse %s: %w", path, err)
 	}
 	if doc.Kind != yaml.DocumentNode || len(doc.Content) != 1 || doc.Content[0].Kind != yaml.MappingNode {
-		return fmt.Errorf("%s is not a YAML mapping", path)
+		return nil, fmt.Errorf("%s is not a YAML mapping", path)
+	}
+	return &doc, nil
+}
+
+func editYAML(path string, mutate func(root *yaml.Node) error) error {
+	doc, err := readYAMLDoc(path)
+	if err != nil {
+		return err
 	}
 	if err := mutate(doc.Content[0]); err != nil {
 		return err
 	}
-	out, err := yaml.Marshal(&doc)
+	out, err := yaml.Marshal(doc)
 	if err != nil {
 		return err
 	}

@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/racconrad/ohagents/internal/safefile"
 	"gopkg.in/yaml.v3"
 )
 
@@ -73,6 +74,49 @@ type RulesConfig struct {
 
 type HubConfig struct {
 	Listen string `yaml:"listen" json:"listen"`
+	// MaxConcurrentTasks caps provider processes running at once; 0 falls back to orchestrator.max_parallel, then 4.
+	MaxConcurrentTasks int `yaml:"max_concurrent_tasks,omitempty" json:"max_concurrent_tasks,omitempty"`
+}
+
+type WeeklyQuotaConfig struct {
+	Enabled           bool     `yaml:"enabled" json:"enabled"`
+	MinRemainingPct   *float64 `yaml:"min_remaining_pct,omitempty" json:"min_remaining_pct,omitempty"`
+	Providers         []string `yaml:"providers,omitempty" json:"providers,omitempty"`
+	ApprovalTokenHash string   `yaml:"approval_token_hash,omitempty" json:"-"`
+}
+
+func (w WeeklyQuotaConfig) EffectiveMinRemainingPct() float64 {
+	if w.MinRemainingPct == nil {
+		return 10.0
+	}
+	return *w.MinRemainingPct
+}
+
+func (w WeeklyQuotaConfig) Protects(provider string) bool {
+	if !w.Enabled {
+		return false
+	}
+	canon, ok := CanonicalProvider(provider)
+	if !ok {
+		return false
+	}
+	for _, p := range w.Providers {
+		if c, ok := CanonicalProvider(p); ok && c == canon {
+			return true
+		}
+	}
+	return false
+}
+
+// MaxConcurrent is the effective cap on tasks running at once.
+func (c *Config) MaxConcurrent() int {
+	switch {
+	case c.Hub.MaxConcurrentTasks > 0:
+		return c.Hub.MaxConcurrentTasks
+	case c.Orchestrator.MaxParallel > 0:
+		return c.Orchestrator.MaxParallel
+	}
+	return 4
 }
 
 type SecurityConfig struct {
@@ -90,6 +134,7 @@ type Config struct {
 	Orchestrator   OrchestratorConfig   `yaml:"orchestrator" json:"orchestrator"`
 	Project        ProjectConfig        `yaml:"project" json:"project"`
 	Hub            HubConfig            `yaml:"hub" json:"hub"`
+	WeeklyQuota    WeeklyQuotaConfig    `yaml:"weekly_quota,omitempty" json:"weekly_quota,omitempty"`
 	ModelRouting   ModelRoutingConfig   `yaml:"model_routing" json:"model_routing"`
 	TokenSafeguard TokenSafeguardConfig `yaml:"token_safeguard" json:"token_safeguard"`
 	Security       SecurityConfig       `yaml:"security" json:"security"`
@@ -110,6 +155,10 @@ func DefaultConfig() *Config {
 		},
 		Hub: HubConfig{
 			Listen: "127.0.0.1:9099",
+		},
+		WeeklyQuota: WeeklyQuotaConfig{
+			Enabled:   false,
+			Providers: []string{},
 		},
 		ModelRouting: ModelRoutingConfig{
 			Enabled: true,
@@ -279,7 +328,7 @@ func (c *Config) Save(path string) error {
 	if err != nil {
 		return fmt.Errorf("marshal config: %w", err)
 	}
-	return os.WriteFile(path, data, 0600)
+	return safefile.Write(path, data, 0o600)
 }
 
 // WorkspacePath is the directory an agent works in: its worktree or cwd, relative to the project root.

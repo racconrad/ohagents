@@ -14,9 +14,11 @@ import (
 // lookPath and ollamaModel are injected so tests need no real binaries.
 func detectCLIs(lookPath func(string) (string, error), ollamaModel func() string) []config.AgentConfig {
 	var found []config.AgentConfig
-	for _, a := range config.DefaultConfig().Agents {
-		if _, err := lookPath(a.Command); err == nil {
-			found = append(found, a)
+	for _, p := range config.Providers {
+		if a, ok := config.ProviderTemplate(p.ID); ok {
+			if _, err := lookPath(a.Command); err == nil {
+				found = append(found, a)
+			}
 		}
 	}
 	if _, err := lookPath("ollama"); err == nil {
@@ -60,23 +62,51 @@ func confirmAgents(in *bufio.Reader, out io.Writer, found []config.AgentConfig, 
 	return picked
 }
 
-// configFromAgents keeps the default settings and swaps in the picked agents; the first claude/codex/agy becomes leader.
-func configFromAgents(agents []config.AgentConfig) *config.Config {
+// detectedProviders reports which providers have their CLI on PATH.
+func detectedProviders(lookPath func(string) (string, error)) map[string]bool {
+	found := map[string]bool{}
+	for _, p := range config.Providers {
+		if p.Binary != "" {
+			_, err := lookPath(p.Binary)
+			found[p.ID] = err == nil
+		}
+	}
+	return found
+}
+
+// configFromProviders writes one default agent per provider, disabled unless its app is in
+// enabled, plus extras (custom agents such as ollama). The first enabled provider agent leads.
+func configFromProviders(enabled map[string]bool, extras []config.AgentConfig) (*config.Config, error) {
 	cfg := config.DefaultConfig()
-	if len(agents) == 0 {
-		return cfg
+	var agents []config.AgentConfig
+	for _, p := range config.Providers {
+		if a, ok := config.ProviderTemplate(p.ID); ok {
+			if !enabled[p.ID] {
+				off := false
+				a.Enabled = &off
+			}
+			agents = append(agents, a)
+		}
+	}
+	agents = append(agents, extras...)
+	leader := -1
+	for i := range agents {
+		if agents[i].IsEnabled() && (leader < 0 || agents[leader].App == "custom" && agents[i].App != "custom") {
+			leader = i
+		}
+	}
+	if leader < 0 {
+		return nil, fmt.Errorf("no agent available for the selected providers")
 	}
 	for i := range agents {
 		role := "worker"
-		if i == 0 && agents[i].App != "custom" {
+		if i == leader {
 			role = "leader"
 		}
 		agents[i].Role = role
 		agents[i].Env["ROLE"] = role
 	}
 	cfg.Agents = agents
-	if agents[0].Role == "leader" {
-		cfg.Orchestrator.AgentID = agents[0].ID
-	}
-	return cfg
+	cfg.Orchestrator.AgentID = agents[leader].ID
+	return cfg, nil
 }

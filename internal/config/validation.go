@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/hex"
 	"fmt"
 	"math"
 	"net"
@@ -22,6 +23,34 @@ func (c *Config) Validate() error {
 		n, err := strconv.Atoi(port)
 		if err != nil || n < 1 || n > 65535 {
 			return fmt.Errorf("invalid hub port")
+		}
+	}
+	if c.Hub.MaxConcurrentTasks < 0 || c.Hub.MaxConcurrentTasks > 64 {
+		return fmt.Errorf("hub max_concurrent_tasks must be between 0 and 64")
+	}
+	if c.WeeklyQuota.MinRemainingPct != nil {
+		pct := *c.WeeklyQuota.MinRemainingPct
+		if pct < 0 || pct > 100 || math.IsNaN(pct) || math.IsInf(pct, 0) {
+			return fmt.Errorf("weekly_quota min_remaining_pct must be between 0 and 100")
+		}
+	}
+	seenQuotaProviders := map[string]bool{}
+	for _, p := range c.WeeklyQuota.Providers {
+		canon, ok := CanonicalProvider(p)
+		if !ok {
+			return fmt.Errorf("unknown provider %q in weekly_quota.providers", p)
+		}
+		if seenQuotaProviders[canon] {
+			return fmt.Errorf("duplicate provider %q in weekly_quota.providers", p)
+		}
+		seenQuotaProviders[canon] = true
+	}
+	if c.WeeklyQuota.ApprovalTokenHash != "" {
+		if len(c.WeeklyQuota.ApprovalTokenHash) != 64 {
+			return fmt.Errorf("weekly_quota approval_token_hash must be a 64-character SHA-256 hex digest")
+		}
+		if _, err := hex.DecodeString(c.WeeklyQuota.ApprovalTokenHash); err != nil {
+			return fmt.Errorf("weekly_quota approval_token_hash contains invalid hex: %w", err)
 		}
 	}
 	seen := map[string]bool{}
