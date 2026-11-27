@@ -11,7 +11,7 @@ Run and coordinate Claude, Codex, Antigravity (`agy`), OpenCode/ACP, and HTTP/SS
 
 ## Install
 
-Requires Go 1.27.3+ (to build from source) and at least one authenticated provider CLI (`claude`, `codex`, `agy`, `opencode`) or an HTTP/SSE endpoint.
+Requires Go 1.27.3+ and at least one authenticated provider CLI (`claude`, `codex`, `agy`, `opencode`) or an HTTP/SSE endpoint.
 
 ```sh
 git clone https://github.com/racconrad/ohagents.git
@@ -19,87 +19,83 @@ cd ohagents
 ./install.sh
 ```
 
-`install.sh` installs `ohagents` to `~/.local/bin`, writes `~/.config/ohagents/agents.yaml` (backing up any existing file), registers the MCP server in selected clients, and runs `ohagents doctor`.
-
-Useful options (`./install.sh --help` for all):
+To pick specific providers and MCP clients (run `./install.sh --help` for all options):
 
 ```sh
-./install.sh --dry-run --yes                          # preview changes
-./install.sh --providers claude,codex --clients codex # pick providers and clients
-./install.sh --uninstall                              # remove binary and MCP entries
+./install.sh --providers claude,codex --clients claude,codex
 ```
 
-## Usage
-
-### MCP Server
-
-Register `ohagents` in your AI clients or run it directly over `stdio`:
+Verify your setup:
 
 ```sh
-ohagents mcp install                # register in detected clients
-ohagents mcp config                 # print manual JSON/TOML config
-ohagents serve --config agents.yaml # run stdio MCP server directly
-```
-
-`ohagents serve` connects to a running local hub on `127.0.0.1:9099` (or starts one), so you can watch live runs in `ohagents ui`.
-
-| Group | MCP Tools |
-| --- | --- |
-| Dispatch | `run_task`, `run_parallel`, `wait_tasks`, `cancel_task`, `cleanup_tasks` |
-| Inspect | `peek_task`, `get_task`, `list_tasks` |
-| Configure | `list_agents`, `manage_agent`, `manage_rules`, `list_models` |
-| Diagnostics | `doctor` |
-
-`run_task` and `run_parallel` support async execution (`wait=false`), `task_file`, `effort`, `session_id` resume, and `isolation: "worktree"`.
-
-### TUI Dashboard
-
-```sh
-ohagents      # start hub and open TUI
-ohagents ui   # attach TUI to a running hub
-```
-
-### CLI
-
-```sh
-ohagents delegate --task 'Fix typo in README'
-ohagents delegate --to codex --task 'Review auth package'
-ohagents providers list
-ohagents status
 ohagents doctor
 ```
 
-## Configuration
+## Examples
 
-Edit `agents.yaml` to define agents, shared rules, reusable tool rules, and optional weekly quota protection:
-
-```yaml
-rules:
-  general:
-    - "Keep changes minimal and verified."
-  tools:
-    - name: git
-      command: git
-      file: .git
-      rule: "Check git status and diff before finishing."
-
-weekly_quota:
-  enabled: true
-  min_remaining_pct: 10
-  providers: [claude, codex]
-  approval_token_hash: "<64-char-sha256-hex-digest>"
-```
-
-- **Failover**: rate-limited agents switch to `LIMITED` and auth failures to `NEEDS_HUMAN`; tasks can fail over to another available agent.
-- **Loopback hub**: the local HTTP hub binds only to `127.0.0.1` / `localhost`.
-- **Weekly quota reserve**: when a protected provider falls below `min_remaining_pct` (or reports `Unknown`), tasks stay `queued` until approved in an interactive terminal with `ohagents quota approve <task-id>`. MCP clients cannot bypass this hold.
-
-## Development
+### 1. Open the TUI dashboard
 
 ```sh
-go test -race ./...
-go vet ./...
-bash tests/install_test.sh
+ohagents      # start the local hub and open the TUI
+ohagents ui   # attach the TUI to a hub already running on 127.0.0.1:9099
+```
+
+### 2. Delegate tasks from the CLI
+
+```sh
+# Auto-route to an available agent
+ohagents delegate --task "Fix typo in README"
+
+# Send a task to a specific agent
+ohagents delegate --to codex --task "Write unit tests for internal/router"
+
+# Inspect active agents and providers
+ohagents status
+ohagents providers list
+```
+
+### 3. Orchestrate from your AI client (MCP)
+
+Register `ohagents` in your AI clients once:
+
+```sh
+ohagents mcp install
+```
+
+Then ask your AI client to call `ohagents` tools directly:
+
+- Run a single task in an isolated git worktree (`run_task`):
+
+```json
+{
+  "agent": "codex",
+  "task": "Refactor retry logic in internal/hub",
+  "isolation": "worktree"
+}
+```
+
+- Run independent tasks concurrently (`run_parallel`):
+
+```json
+{
+  "tasks": [
+    { "agent": "claude", "task": "Review auth middleware" },
+    { "agent": "codex", "task": "Add tests for config loader" }
+  ]
+}
+```
+
+Watch live progress from any terminal with `ohagents ui`.
+
+### 4. Use the bundled agent skill
+
+This repository includes [.skills/ohagents/SKILL.md](.skills/ohagents/SKILL.md) to teach AI agents safe dispatch and quota checks. Copy it into your client's skills directory to use it across projects:
+
+```sh
+cp -r .skills/ohagents ~/.claude/skills/ohagents
+# or for Antigravity / Codex:
+cp -r .skills/ohagents ~/.gemini/antigravity-cli/skills/ohagents
+cp -r .skills/ohagents ~/.codex/skills/ohagents
 ```
 
 ## License
